@@ -29,9 +29,7 @@ REQ = ChatRequest(
 
 
 def sse(*events: dict | str) -> str:
-    return "".join(
-        f"data: {e if isinstance(e, str) else json.dumps(e)}\n\n" for e in events
-    )
+    return "".join(f"data: {e if isinstance(e, str) else json.dumps(e)}\n\n" for e in events)
 
 
 # ---------- Groq ----------

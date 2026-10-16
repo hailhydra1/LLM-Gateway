@@ -14,8 +14,8 @@
 
 ## Status
 
-- **Current phase:** 2
-- **Last completed feature:** 1.3
+- **Current phase:** 3
+- **Last completed feature:** 2.3 (Phase 2 complete; next: 3.1)
 - **Notes / decisions:** Local Python is 3.11, so `requires-python >=3.11`; Docker image uses 3.12. `docker compose up` verified (app+redis+postgres healthy, /health ok). Model names churn: verified live 2026-10-16 — fast=groq openai/gpt-oss-20b, smart=gemini-3.5-flash (llama-3.1-8b-instant and gemini-2.5-flash are gone; gemini-flash-latest was overloaded). Re-check via the providers' /models endpoints if 404s appear.
 
 ---
@@ -83,11 +83,11 @@ gateway/
 
 ## Phase 2 — Reliability
 
-- [ ] **2.1 Fallback chain.** An ordered provider list per model alias. Fail over on timeout, 429 or 5xx; do NOT fail over on 4xx client errors. Use exponential backoff with jitter and per-provider timeouts. The response includes an `x-gateway-provider` header.
+- [x] **2.1 Fallback chain.** An ordered provider list per model alias. Fail over on timeout, 429 or 5xx; do NOT fail over on 4xx client errors. Use exponential backoff with jitter and per-provider timeouts. The response includes an `x-gateway-provider` header.
   - *Done when:* tests show fallback on 503 and timeout, and no fallback on 400.
-- [ ] **2.2 Circuit breaker.** Per provider, with closed, open and half-open states and configurable thresholds. State starts in memory behind an interface, so it can move to Redis later.
+- [x] **2.2 Circuit breaker.** Per provider, with closed, open and half-open states and configurable thresholds. State starts in memory behind an interface, so it can move to Redis later.
   - *Done when:* tests show the breaker opening after N failures, skipping the provider, then probing again in half-open.
-- [ ] **2.3 Streaming.** `stream: true` returns Server-Sent Events in the OpenAI chunk format. Fallback is allowed only before the first chunk is sent.
+- [x] **2.3 Streaming.** `stream: true` returns Server-Sent Events in the OpenAI chunk format. Fallback is allowed only before the first chunk is sent.
   - *Done when:* the `openai` client streams successfully, and a test covers failure before vs. after the first chunk.
 
 ## Phase 3 — Keys, rate limits, accounting

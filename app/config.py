@@ -19,6 +19,16 @@ class Settings(BaseSettings):
     # alias=provider:model,... — blank means built-in defaults (see app/routing/aliases.py)
     model_aliases: str = ""
 
+    # fallback routing
+    provider_timeout_s: float = 30.0
+    backoff_base_s: float = 0.2
+    backoff_max_s: float = 2.0
+
+    # circuit breaker (per provider)
+    breaker_failure_threshold: int = 5
+    breaker_recovery_timeout_s: float = 30.0
+    breaker_half_open_max_calls: int = 1
+
 
 @lru_cache
 def get_settings() -> Settings:

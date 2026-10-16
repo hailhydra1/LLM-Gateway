@@ -6,18 +6,31 @@ from app.errors import install_error_handlers
 from app.providers.base import Provider
 from app.providers.registry import build_providers
 from app.routing.aliases import Target, parse_aliases
+from app.routing.circuit_breaker import InMemoryCircuitBreaker
+from app.routing.fallback import FallbackRouter
 
 
 def create_app(
     settings: Settings | None = None,
     providers: dict[str, Provider] | None = None,
-    aliases: dict[str, Target] | None = None,
+    aliases: dict[str, list[Target]] | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(title=settings.app_name)
     app.state.settings = settings
     app.state.providers = providers if providers is not None else build_providers(settings)
     app.state.aliases = aliases if aliases is not None else parse_aliases(settings.model_aliases)
+    app.state.router = FallbackRouter(
+        app.state.providers,
+        timeout_s=settings.provider_timeout_s,
+        backoff_base_s=settings.backoff_base_s,
+        backoff_max_s=settings.backoff_max_s,
+        breaker=InMemoryCircuitBreaker(
+            failure_threshold=settings.breaker_failure_threshold,
+            recovery_timeout_s=settings.breaker_recovery_timeout_s,
+            half_open_max_calls=settings.breaker_half_open_max_calls,
+        ),
+    )
     install_error_handlers(app)
     app.include_router(health.router)
     app.include_router(chat.router)

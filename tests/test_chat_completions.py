@@ -9,11 +9,11 @@ from app.providers.base import ProviderError
 from app.routing.aliases import Target
 
 MSG = [{"role": "user", "content": "x"}]
-ALIASES = {"fast": Target("mock", "mock-fast"), "ghost": Target("missing", "x")}
+ALIASES = {"fast": [Target("mock", "mock-fast")], "ghost": [Target("missing", "x")]}
 
 
 def make_client(provider: MockProvider) -> AsyncOpenAI:
-    app = create_app(Settings(), providers={"mock": provider}, aliases=ALIASES)
+    app = create_app(Settings(backoff_base_s=0), providers={"mock": provider}, aliases=ALIASES)
     http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://gw")
     return AsyncOpenAI(base_url="http://gw/v1", api_key="unused", http_client=http, max_retries=0)
 
@@ -51,7 +51,9 @@ async def test_unknown_alias_is_404_openai_error():
 
 
 async def test_missing_messages_field_is_400():
-    app = create_app(Settings(), providers={"mock": MockProvider()}, aliases=ALIASES)
+    app = create_app(
+        Settings(backoff_base_s=0), providers={"mock": MockProvider()}, aliases=ALIASES
+    )
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://gw") as c:
         r = await c.post("/v1/chat/completions", json={"model": "fast"})
@@ -85,10 +87,41 @@ async def test_upstream_timeout_is_504():
     assert ei.value.status_code == 504
 
 
-async def test_stream_true_rejected_for_now():
-    client = make_client(MockProvider())
+def _fallback_client(a: MockProvider, b: MockProvider) -> AsyncOpenAI:
+    aliases = {"fast": [Target("a", "a-m"), Target("b", "b-m")]}
+    app = create_app(Settings(backoff_base_s=0), providers={"a": a, "b": b}, aliases=aliases)
+    http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://gw")
+    return AsyncOpenAI(base_url="http://gw/v1", api_key="unused", http_client=http, max_retries=0)
+
+
+async def test_provider_header_reports_fallback_provider():
+    client = _fallback_client(
+        MockProvider("a", failure_rate=1.0, failure_status=503), MockProvider("b", reply="B")
+    )
+    raw = await client.chat.completions.with_raw_response.create(model="fast", messages=MSG)
+    assert raw.headers["x-gateway-provider"] == "b"
+    assert raw.parse().choices[0].message.content == "B"
+
+
+async def test_no_fallback_on_400_through_api():
+    b = MockProvider("b")
+    client = _fallback_client(MockProvider("a", failure_rate=1.0, failure_status=400), b)
     with pytest.raises(APIStatusError) as ei:
-        await client.chat.completions.create(
-            model="fast", messages=[{"role": "user", "content": "x"}], stream=True
-        )
-    assert ei.value.status_code == 400
+        await client.chat.completions.create(model="fast", messages=MSG)
+    assert ei.value.status_code == 400 and b.calls == 0
+
+
+async def test_all_circuits_open_is_503():
+    app = create_app(
+        Settings(backoff_base_s=0, breaker_failure_threshold=1),
+        providers={"mock": MockProvider(failure_rate=1.0)},
+        aliases=ALIASES,
+    )
+    http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://gw")
+    client = AsyncOpenAI(base_url="http://gw/v1", api_key="x", http_client=http, max_retries=0)
+    with pytest.raises(APIStatusError) as first:
+        await client.chat.completions.create(model="fast", messages=MSG)
+    assert first.value.status_code == 502  # the failure that tripped the breaker
+    with pytest.raises(APIStatusError) as second:
+        await client.chat.completions.create(model="fast", messages=MSG)
+    assert second.value.status_code == 503 and second.value.code == "providers_unavailable"

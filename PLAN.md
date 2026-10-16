@@ -10,7 +10,7 @@
 4. A feature is done only when its **Done when** criteria pass. Then tick its box, update **Status**, and append one line to `DEVLOG.md` (`YYYY-MM-DD — feature — what changed — open questions`).
 5. Never invent benchmark numbers. Any metric in the README or resume must come from a script in this repo and be recorded in `BENCHMARKS.md`.
 6. Keep the stack below unless the user agrees to change it. If a phase reveals a better approach, propose it and update this file only after the user agrees.
-7. Commit after each feature with a clear message.
+7. Do NOT commit or push (the user does that). When a feature is done, say it is ready to commit.
 
 ## Status
 

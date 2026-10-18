@@ -37,7 +37,7 @@ def make_client(a, b, **settings) -> AsyncOpenAI:
         Settings(backoff_base_s=0, **settings), providers={"a": a, "b": b}, aliases=aliases
     )
     http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://gw")
-    return AsyncOpenAI(base_url="http://gw/v1", api_key="x", http_client=http, max_retries=0)
+    return AsyncOpenAI(base_url="http://gw/v1", api_key="test-key", http_client=http, max_retries=0)
 
 
 async def collect(stream) -> str:
@@ -57,7 +57,9 @@ async def test_stream_response_headers_and_framing():
     a, b = MockProvider("a", reply="hi there"), MockProvider("b")
     app = create_app(Settings(), providers={"a": a, "b": b}, aliases={"fast": CHAIN})
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://gw") as c:
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://gw", headers={"authorization": "Bearer test-key"}
+    ) as c:
         r = await c.post(
             "/v1/chat/completions", json={"model": "fast", "messages": MSG, "stream": True}
         )
@@ -83,7 +85,9 @@ async def test_failure_after_first_chunk_does_not_fall_back():
     a, b = DiesMidStream("a"), MockProvider("b", reply="from b")
     app = create_app(Settings(), providers={"a": a, "b": b}, aliases={"fast": CHAIN})
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://gw") as c:
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://gw", headers={"authorization": "Bearer test-key"}
+    ) as c:
         r = await c.post(
             "/v1/chat/completions", json={"model": "fast", "messages": MSG, "stream": True}
         )

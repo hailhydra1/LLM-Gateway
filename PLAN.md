@@ -7,7 +7,7 @@
 1. Read this file, then the **Status** section, then the last entries in `DEVLOG.md` (create it if missing).
 2. Work on the **first unchecked feature** in the earliest unfinished phase, unless the user names a different one.
 3. For each feature: briefly explain the design → implement it → add/update tests → run tests → walk the user through the key code so they can explain it in an interview.
-4. A feature is done only when its **Done when** criteria pass. Then tick its box, update **Status**, and append one line to `DEVLOG.md` (`YYYY-MM-DD — feature — what changed — open questions`).
+4. A feature is done only when its **Done when** criteria pass. Then tick its box, update **Status**, and append one line to `DEVLOG.md` (`YYYY-MM-DD — feature — what changed — open questions`), and **update `ARCHITECTURE.md`** (folder tree, flows, files/functions, config, tests, gaps) in the same change. Do this for any structural change, not only plan features.
 5. Never invent benchmark numbers. Any metric in the README or resume must come from a script in this repo and be recorded in `BENCHMARKS.md`.
 6. Keep the stack below unless the user agrees to change it. If a phase reveals a better approach, propose it and update this file only after the user agrees.
 7. Do NOT commit or push (the user does that). When a feature is done, say it is ready to commit.
@@ -15,7 +15,7 @@
 ## Status
 
 - **Current phase:** 3
-- **Last completed feature:** 2.3 (Phase 2 complete; next: 3.1)
+- **Last completed feature:** 3.1 (next: 3.2)
 - **Notes / decisions:** Local Python is 3.11, so `requires-python >=3.11`; Docker image uses 3.12. `docker compose up` verified (app+redis+postgres healthy, /health ok). Model names churn: verified live 2026-10-16 — fast=groq openai/gpt-oss-20b, smart=gemini-3.5-flash (llama-3.1-8b-instant and gemini-2.5-flash are gone; gemini-flash-latest was overloaded). Re-check via the providers' /models endpoints if 404s appear.
 
 ---
@@ -92,7 +92,7 @@ gateway/
 
 ## Phase 3 — Keys, rate limits, accounting
 
-- [ ] **3.1 API keys.** `POST /admin/keys` (protected by an admin token) creates a key. Store only a hash of each key in Postgres. Requests need `Authorization: Bearer <key>`.
+- [x] **3.1 API keys.** `POST /admin/keys` (protected by an admin token) creates a key. Store only a hash of each key in Postgres. Requests need `Authorization: Bearer <key>`.
   - *Done when:* requests with an invalid key get 401, and keys are never stored in plain text.
 - [ ] **3.2 Rate limiting.** Per-key requests/minute (sliding window, Redis sorted set or Lua script, atomic) and tokens/day. Return 429 with `Retry-After` and `x-ratelimit-*` headers.
   - *Done when:* tests include a concurrency test showing no over-admission under parallel requests.

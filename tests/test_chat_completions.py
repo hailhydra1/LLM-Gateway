@@ -15,7 +15,7 @@ ALIASES = {"fast": [Target("mock", "mock-fast")], "ghost": [Target("missing", "x
 def make_client(provider: MockProvider) -> AsyncOpenAI:
     app = create_app(Settings(backoff_base_s=0), providers={"mock": provider}, aliases=ALIASES)
     http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://gw")
-    return AsyncOpenAI(base_url="http://gw/v1", api_key="unused", http_client=http, max_retries=0)
+    return AsyncOpenAI(base_url="http://gw/v1", api_key="test-key", http_client=http, max_retries=0)
 
 
 async def test_official_openai_client_gets_valid_response():
@@ -55,7 +55,9 @@ async def test_missing_messages_field_is_400():
         Settings(backoff_base_s=0), providers={"mock": MockProvider()}, aliases=ALIASES
     )
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://gw") as c:
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://gw", headers={"authorization": "Bearer test-key"}
+    ) as c:
         r = await c.post("/v1/chat/completions", json={"model": "fast"})
     assert r.status_code == 400
     assert r.json()["error"]["type"] == "invalid_request_error"
@@ -91,7 +93,7 @@ def _fallback_client(a: MockProvider, b: MockProvider) -> AsyncOpenAI:
     aliases = {"fast": [Target("a", "a-m"), Target("b", "b-m")]}
     app = create_app(Settings(backoff_base_s=0), providers={"a": a, "b": b}, aliases=aliases)
     http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://gw")
-    return AsyncOpenAI(base_url="http://gw/v1", api_key="unused", http_client=http, max_retries=0)
+    return AsyncOpenAI(base_url="http://gw/v1", api_key="test-key", http_client=http, max_retries=0)
 
 
 async def test_provider_header_reports_fallback_provider():
@@ -118,7 +120,9 @@ async def test_all_circuits_open_is_503():
         aliases=ALIASES,
     )
     http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://gw")
-    client = AsyncOpenAI(base_url="http://gw/v1", api_key="x", http_client=http, max_retries=0)
+    client = AsyncOpenAI(
+        base_url="http://gw/v1", api_key="test-key", http_client=http, max_retries=0
+    )
     with pytest.raises(APIStatusError) as first:
         await client.chat.completions.create(model="fast", messages=MSG)
     assert first.value.status_code == 502  # the failure that tripped the breaker

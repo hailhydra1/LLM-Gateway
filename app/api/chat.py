@@ -3,15 +3,16 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import contextmanager
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
 
+from app.auth.deps import require_api_key
 from app.errors import GatewayError, error_body
 from app.providers.base import ChatChunk, ChatRequest, ChatResponse, ProviderError
 from app.routing.aliases import resolve
 from app.routing.fallback import AllCircuitsOpen, NoProviderAvailable
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_api_key)])
 log = logging.getLogger(__name__)
 
 

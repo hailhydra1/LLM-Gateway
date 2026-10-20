@@ -14,8 +14,8 @@
 
 ## Status
 
-- **Current phase:** 3
-- **Last completed feature:** 3.1 (next: 3.2)
+- **Current phase:** 4
+- **Last completed feature:** 3.4 (phase 3 complete; next: 4.1)
 - **Notes / decisions:** Local Python is 3.11, so `requires-python >=3.11`; Docker image uses 3.12. `docker compose up` verified (app+redis+postgres healthy, /health ok). Model names churn: verified live 2026-10-16 — fast=groq openai/gpt-oss-20b, smart=gemini-3.5-flash (llama-3.1-8b-instant and gemini-2.5-flash are gone; gemini-flash-latest was overloaded). Re-check via the providers' /models endpoints if 404s appear.
 
 ---
@@ -94,11 +94,11 @@ gateway/
 
 - [x] **3.1 API keys.** `POST /admin/keys` (protected by an admin token) creates a key. Store only a hash of each key in Postgres. Requests need `Authorization: Bearer <key>`.
   - *Done when:* requests with an invalid key get 401, and keys are never stored in plain text.
-- [ ] **3.2 Rate limiting.** Per-key requests/minute (sliding window, Redis sorted set or Lua script, atomic) and tokens/day. Return 429 with `Retry-After` and `x-ratelimit-*` headers.
+- [x] **3.2 Rate limiting.** Per-key requests/minute (sliding window, Redis sorted set or Lua script, atomic) and tokens/day. Return 429 with `Retry-After` and `x-ratelimit-*` headers.
   - *Done when:* tests include a concurrency test showing no over-admission under parallel requests.
-- [ ] **3.3 Request logging.** A `requests` table with: key_id, alias, provider, model, prompt_tokens, completion_tokens, cost_usd, latency_ms, cache_hit, status and created_at. Write it asynchronously so it adds no request latency.
+- [x] **3.3 Request logging.** A `requests` table with: key_id, alias, provider, model, prompt_tokens, completion_tokens, cost_usd, latency_ms, cache_hit, status and created_at. Write it asynchronously so it adds no request latency.
   - *Done when:* every request (success or failure) produces a row.
-- [ ] **3.4 Cost accounting + usage API.** A pricing table per model, using the providers' published paid prices; the README notes this is notional cost on free tiers. `GET /v1/usage?from=&to=` returns spend and tokens per day and provider.
+- [x] **3.4 Cost accounting + usage API.** A pricing table per model, using the providers' published paid prices; the README notes this is notional cost on free tiers. `GET /v1/usage?from=&to=` returns spend and tokens per day and provider.
   - *Done when:* the usage endpoint matches the sum of logged rows in a test.
 
 ## Phase 4 — Semantic cache

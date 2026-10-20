@@ -2,7 +2,7 @@
 
 Living document: describes the code **as it exists now**. `PLAN.md` says what is *planned*; `DEVLOG.md` says what *happened when*. Updated with every feature (see the last section).
 
-_Last updated: 2026-10-16, after feature 3.1 (API keys)._
+_Last updated: 2026-10-20, after feature 3.4 (cost accounting + usage API)._
 
 **How to read this doc:** sections 1–2 give the big picture and need no background. Section 3 explains the concepts the code relies on. Sections 4–6 follow a request through the system. Sections 7+ are reference material (files, config, tests) to look things up in.
 
@@ -21,7 +21,8 @@ flowchart LR
     App["Your app<br/>(any OpenAI client)"] -->|"POST /v1/chat/completions<br/>Bearer API key"| GW["LLM Gateway"]
     GW -->|"1st choice"| G["Groq"]
     GW -.->|"fallback if Groq fails"| M["Google Gemini"]
-    GW --- DB[("Postgres<br/>API keys")]
+    GW --- DB[("Postgres<br/>API keys + request log")]
+    GW --- RD[("Redis<br/>rate limits")]
 ```
 
 What it does today:
@@ -33,7 +34,10 @@ What it does today:
 | Stop calling a provider that keeps failing (circuit breaker) | done |
 | Streaming answers word-by-word (SSE) | done |
 | API keys: only holders of a valid key can use the gateway | done |
-| Rate limiting, usage/cost logging, semantic cache, metrics, demo website | planned (`PLAN.md`) |
+| Per-key rate limits: requests/minute and tokens/day (429 + `Retry-After`) | done |
+| Log every request (who, provider, tokens, cost, latency, status) without slowing it | done |
+| Notional cost per request and `GET /v1/usage` spend report | done |
+| Semantic cache, metrics, demo website | planned (`PLAN.md`) |
 
 ---
 
@@ -47,8 +51,12 @@ app/
   api/             the HTTP endpoints (what the outside world sees)
     chat.py          POST /v1/chat/completions
     admin.py         POST /admin/keys
+    usage.py         GET /v1/usage
     health.py        GET /health
   auth/            API keys: generate, hash, store, check
+  ratelimit/       per-key limits (Redis) and the dependency that enforces them
+  requestlog/      one database row per request, written in the background
+  accounting/      price table and cost calculation
   db/              database table definitions and connection helpers
   routing/         the "brain": which provider to call, fallback, circuit breaker
   providers/       one adapter per AI provider (Groq, Gemini, Mock)
@@ -63,11 +71,14 @@ flowchart TD
     main["main.py<br/>(only place that wires concrete objects)"]
     api["api/<br/>HTTP endpoints"]
     auth["auth/<br/>keys"]
+    rl["ratelimit/<br/>limits"]
     db["db/<br/>tables"]
     routing["routing/<br/>fallback + breaker"]
     prov["providers/<br/>Groq, Gemini, Mock"]
     main --> api
     api --> auth
+    api --> rl
+    rl --> auth
     api --> routing
     auth --> db
     routing --> prov
@@ -118,6 +129,14 @@ Defaults: trip after 5 failures, retry after 30 s, 1 probe at a time. State is k
 
 **API key and hashing.** A key (`gw-...`) is a password for an app. We never store the key itself: only its **SHA-256 hash** (a one-way fingerprint). To check a request, hash the key it sent and look the hash up. If the database leaks, the attacker gets fingerprints that cannot be turned back into keys. A plain fast hash is fine here because keys are 256 bits of randomness (unguessable), unlike human passwords which need slow salted hashes.
 
+**Sliding-window rate limit.** "At most N requests per minute" can be counted in a fixed clock minute (simple, but allows 2N in a burst straddling the boundary) or in a *sliding* window: always the last 60 seconds. We keep a Redis sorted set per key holding one entry per recent request (score = timestamp), delete entries older than 60 s, and count what is left. Exact, at the cost of storing N small entries per key.
+
+**Atomic (Lua script).** Check-then-add done as separate commands lets two parallel requests both see "9 of 10 used" and both get in. A Lua script runs inside Redis as one uninterruptible step, so the check and the add cannot interleave.
+
+**Request log.** One row per request in the `requests` table: who (key), what was asked (alias), who answered (provider, model), tokens, cost, latency, outcome. It is the source for billing-style reports (`/v1/usage`) and, later, the dashboard. Writing it must never slow down or break a request, so rows go into an in-memory queue and a background task saves them in batches.
+
+**Notional cost.** Both providers are used on free tiers, so nothing is billed. Cost is computed from the paid-tier list price per million tokens (`accounting/pricing.py`) to show what the traffic would cost.
+
 **Admin token.** A single secret from the `ADMIN_TOKEN` env var, used only to create API keys. It is a different credential from API keys: one cannot be used in place of the other.
 
 **Dependency injection (how tests avoid real services).** `create_app(...)` accepts optional replacements for providers, aliases and the key store. Production passes nothing and gets real ones; tests pass fakes. Likewise the circuit breaker and key store are *interfaces* (abstract classes) with an in-memory version today, which can be swapped for Redis/SQL without touching callers.
@@ -140,6 +159,7 @@ sequenceDiagram
     C->>A: POST /v1/chat/completions (Bearer key)
     A->>K: look up sha256(key)
     K-->>A: key record (or 401 if unknown / revoked)
+    A->>A: rate limit check in Redis (429 if over)
     A->>A: validate JSON body (400 if invalid)
     A->>A: alias "fast" -> chain of targets (404 if unknown)
     A->>R: chat(request, chain)
@@ -213,7 +233,7 @@ Why the in-band error: once HTTP headers and some chunks are sent, the status co
 
 ---
 
-## 6. Authentication and API keys
+## 6. Authentication, API keys and rate limits
 
 ```mermaid
 flowchart LR
@@ -239,6 +259,49 @@ The table (`api_keys`): `id`, `name`, `key_hash` (unique, indexed), `prefix` (fi
 - The admin check uses a constant-time comparison so response timing can't leak the token.
 - Tables are created at startup (`KeyStore.init()` in the app's lifespan hook).
 
+### Rate limiting
+
+Runs right after authentication, before the body is validated or any provider is called.
+
+```mermaid
+flowchart TD
+    R([Authenticated request]) --> L{"Redis Lua script<br/>(atomic)"}
+    L -- "today's tokens >= daily budget" --> T["429 token_quota_exceeded<br/>Retry-After = until UTC midnight"]
+    L -- "60 s window already holds N requests" --> Q["429 rate_limit_exceeded<br/>Retry-After = until oldest expires"]
+    L -- "room left" --> A["record this request in the window"]
+    A --> H["handle request<br/>x-ratelimit-* headers on the response"]
+    H --> U["after the answer: add its total_tokens to today's counter"]
+    L -. "Redis unreachable" .-> F["fail open: log, let the request through"]
+```
+
+- Redis keys: `rl:rpm:<key_id>` (sorted set, 60 s TTL) and `rl:tpd:<key_id>:<YYYYMMDD>` (counter, 2-day TTL).
+- A request rejected for tokens does not use up a request slot.
+- Limits are the same for every key (`RATE_LIMIT_RPM`, `RATE_LIMIT_TOKENS_PER_DAY`; 0 tokens = unlimited).
+- Response headers: `x-ratelimit-limit-requests`, `-remaining-requests`, `-reset-requests`, and the same three with `-tokens` when a token budget is set. A 429 adds `retry-after` (seconds).
+- Tokens are added *after* a response, so the request that crosses the budget still succeeds (overshoot of at most one request per parallel caller). Streamed responses count as a request but add no tokens (usage is not captured for streams yet).
+
+---
+
+### Request logging and usage
+
+```mermaid
+flowchart LR
+    REQ["request to<br/>/v1/chat/completions"] --> MW["RequestLogMiddleware<br/>(wraps the whole app)"]
+    MW --> APP["auth, rate limit, route"]
+    APP -. "route notes provider, model,<br/>tokens, cost on request.state" .-> MW
+    MW -- "after the last byte:<br/>queue.put_nowait(entry)" --> Q[("in-memory queue")]
+    Q --> W["background writer<br/>batches of up to 100"] --> DB[("Postgres: requests")]
+    DB --> U["GET /v1/usage<br/>group by UTC day + provider"]
+```
+
+- Logged: every *authenticated* POST to `/v1/chat/completions`, whatever the outcome (200, 400, 404, 429, 502/504...). Not logged: calls with a missing/invalid key (nothing to attach the row to), other endpoints.
+- `status` is the HTTP status. Special cases: a stream that fails after its `200` was sent is logged as 502/504; a client that disconnects before the end is logged as 499.
+- `latency_ms` runs from request arrival to the last byte sent (for streams, the whole stream).
+- Failed requests have no provider/model/cost. Streamed requests record 0 tokens for now (known gap).
+- If the queue is full (10 000 entries) new entries are dropped with a warning; if a database write fails the batch is logged and dropped. On shutdown the queue is flushed.
+- `GET /v1/usage?from=YYYY-MM-DD&to=YYYY-MM-DD` (inclusive, UTC; default last 30 days) returns the caller's own answered requests grouped by day and provider (`requests`, token counts, `cost_usd`) plus totals, and `"notional": true`. It waits for queued rows to be written first so it never misses a request that just completed. It does not consume rate limit.
+- A model with no entry in `PRICES` gets `cost_usd = null` on its row (counted as 0 in the usage sums), not a guess.
+
 ---
 
 ## 7. Error reference
@@ -247,6 +310,8 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 
 | Situation | HTTP | `error.code` |
 |---|---|---|
+| Over requests-per-minute limit | 429 | `rate_limit_exceeded` (+ `retry-after`) |
+| Over daily token budget | 429 | `token_quota_exceeded` (+ `retry-after`) |
 | Missing / malformed `Authorization` header | 401 | `missing_api_key` |
 | Unknown or revoked API key | 401 | `invalid_api_key` |
 | Bad admin token (or admin API disabled) | 401 | `invalid_admin_token` |
@@ -265,19 +330,22 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 
 ### `app/main.py`
 - `build_key_store(settings)`: default `SqlKeyStore` on `database_url` (the DB engine connects lazily, so building it needs no running database). Tests replace this in `tests/conftest.py`.
-- `create_app(settings, providers, aliases, key_store)`: builds the FastAPI app, stores shared objects on `app.state`, installs error handlers, mounts routers `health`, `chat`, `admin`. A lifespan hook calls `key_store.init()`. Parameters exist so tests can inject fakes. (httpx's `ASGITransport` doesn't run the lifespan hook, so tests with a SQL store call `init()` themselves.)
+- `build_request_log_store(settings)`: default `SqlRequestLogStore` (its own engine on `database_url`). Replaced in tests.
+- `build_rate_limiter(settings)`: default `RedisRateLimiter` on `redis_url` (connects lazily). Tests replace it in `tests/conftest.py`.
+- `create_app(settings, providers, aliases, key_store, rate_limiter, request_log_store)`: builds the FastAPI app, stores shared objects on `app.state`, installs error handlers, mounts routers `health`, `chat`, `admin`. A lifespan hook calls `key_store.init()`. Parameters exist so tests can inject fakes. (httpx's `ASGITransport` doesn't run the lifespan hook, so tests with a SQL store call `init()` themselves.)
 - `app`: the module-level instance uvicorn runs.
 
 ### `app/config.py`
 `Settings` (pydantic-settings; values come from env vars or `.env`) and `get_settings()` (cached singleton). See section 9 for fields.
 
 ### `app/errors.py`
-- `GatewayError(status_code, message, type_, code)`: raise this anywhere to return an OpenAI-style error.
+- `GatewayError(status_code, message, type_, code, headers)`: raise this anywhere to return an OpenAI-style error (optional extra response headers, e.g. `retry-after`).
 - `error_body(...)`: builds the envelope. `install_error_handlers(app)`: registers handlers for `GatewayError` and request-validation errors (→ 400).
 
 ### `app/api/`
-- `chat.py`: `chat_completions` route (JSON or SSE); `_translate_errors` turns routing/provider exceptions into `GatewayError`; `_events` produces the SSE text stream; `_chunk_json` drops null fields like OpenAI does. The whole router requires an API key.
+- `chat.py`: `chat_completions` route (also fills `request.state.log_fields` for the request log) (JSON or SSE); `_translate_errors` turns routing/provider exceptions into `GatewayError`; `_events` produces the SSE text stream; `_chunk_json` drops null fields like OpenAI does. The whole router requires an API key.
 - `admin.py`: `create_key` (`POST /admin/keys`, 201). Whole router requires the admin token.
+- `usage.py`: `GET /v1/usage` (own key only; response models `UsageResponse`, `UsageDay`, `UsageTotals`).
 - `health.py`: `GET /health` → `{"status": "ok"}`.
 
 ### `app/auth/`
@@ -286,8 +354,20 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 - `deps.py`: FastAPI dependencies `require_api_key` and `require_admin`, plus bearer-header parsing.
 
 ### `app/db/`
-- `models.py`: `Base`, `ApiKey` table.
+- `models.py`: `Base`, `ApiKey` table, `RequestLog` table (`requests`).
 - `session.py`: `make_session_factory(url)`, `create_tables(engine)`.
+
+### `app/requestlog/`
+- `store.py`: `RequestEntry` (one row's data), `UsageRow`, `RequestLogStore` (interface: `init`, `add_many`, `usage`), `SqlRequestLogStore`, `InMemoryRequestLogStore` (tests; also has the same `usage` maths in Python).
+- `writer.py`: `AsyncRequestLogger` (`record` = non-blocking enqueue, lazily starts the worker task; `flush` waits for the queue to drain; `close` flushes and stops the worker).
+- `middleware.py`: `RequestLogMiddleware`, a pure ASGI middleware (not `BaseHTTPMiddleware`, which would hide streaming completion). Wraps `send` to learn the status and when the last body chunk went out.
+
+### `app/accounting/`
+- `pricing.py`: `PRICES` table keyed by `(provider, model)`, `cost_usd(...)`. Prices come from third-party trackers and need checking against the providers' pages.
+
+### `app/ratelimit/`
+- `limiter.py`: `RateLimiter` interface (`check`, `record_tokens`); `RedisRateLimiter` runs the Lua script `_CHECK_LUA` (token check, trim window, count, admit or report wait) and returns a `RateLimitResult`; `build_redis(url)`.
+- `deps.py`: `enforce_rate_limit` (FastAPI dependency after `require_api_key`; raises the 429, sets headers, fails open on Redis errors), `record_token_usage`, `rate_limit_headers`.
 
 ### `app/providers/`
 - `base.py`: OpenAI-shaped data models (`ChatRequest`, `ChatResponse`, `ChatChunk`, ...; only text messages and `temperature / top_p / max_tokens / stream` supported), `ProviderError` (with `.retryable`), and the `Provider` interface (`chat`, `stream`, `name`).
@@ -316,7 +396,10 @@ Set via environment variables or a `.env` file (see `.env.example`).
 | `BREAKER_FAILURE_THRESHOLD` / `_RECOVERY_TIMEOUT_S` / `_HALF_OPEN_MAX_CALLS` | 5 / 30 / 1 | circuit breaker |
 | `DATABASE_URL` | local Postgres (asyncpg) | `SqlKeyStore` (tests use sqlite) |
 | `ADMIN_TOKEN` | blank = admin API disabled | `require_admin` |
-| `REDIS_URL`, `ENVIRONMENT` | see `.env.example` | not used yet (Redis arrives with rate limiting) |
+| `REDIS_URL` | local Redis | rate limiter |
+| `RATE_LIMIT_RPM` | 60 | requests per minute per API key |
+| `RATE_LIMIT_TOKENS_PER_DAY` | 0 (unlimited) | tokens per UTC day per API key |
+| `ENVIRONMENT` | `dev` | not used yet |
 
 Model names change often. Defaults were verified 2026-10-16 (`fast` = Groq `openai/gpt-oss-20b`, `smart` = `gemini-3.5-flash`); if you see 404s, check the providers' `/models` endpoints.
 
@@ -324,7 +407,7 @@ Model names change often. Defaults were verified 2026-10-16 (`fast` = Groq `open
 
 ## 10. Tests
 
-Run inside the project's `.venv`: `pytest` and `ruff check .` (93 tests at last update). Provider HTTP calls are faked with `respx`; end-to-end tests use the official `openai` Python client against the in-process app.
+Run inside the project's `.venv`: `pytest` and `ruff check .` (129 tests at last update). Provider HTTP calls are faked with `respx`; end-to-end tests use the official `openai` Python client against the in-process app.
 
 | File | Covers |
 |---|---|
@@ -336,16 +419,22 @@ Run inside the project's `.venv`: `pytest` and `ruff check .` (93 tests at last 
 | `test_circuit_breaker.py` | state machine with a fake clock, router integration, probe-slot release |
 | `test_streaming.py` | SSE framing, fallback before first chunk, mid-stream failure, breaker accounting |
 | `test_auth.py` | key creation, all 401 cases, hash-only storage (sqlite), revoked key, admin vs API token separation |
-| `conftest.py` | every app built without an explicit key store gets an in-memory one accepting `test-key` |
+| `test_ratelimit.py` | 429 + headers, per-key isolation, streaming, sliding window, parallel no-over-admission (50 HTTP / 200 direct), token budget and accounting, fail-open |
+| `test_requestlog.py` | a row for each outcome (200/400/404/429/502, streams, mid-stream failure), unauthenticated not logged, slow/broken database doesn't affect requests, full queue, batching, SQL round trip |
+| `test_usage.py` | cost maths, unknown-model cost, usage endpoint totals equal the sum of logged rows (sqlite), date range, key isolation, SQL vs in-memory agreement, validation |
+| `conftest.py` | every app built without explicit stores gets an in-memory key store accepting `test-key`, an in-memory request log, and a `fakeredis`-backed limiter (runs the real Lua script) |
 
 ---
 
 ## 11. Known gaps
 
-- Streamed responses don't capture token usage (needed for cost accounting, 3.3/3.4).
+- Streamed responses don't capture token usage, so they log 0 tokens/no cost and add nothing to the daily token budget.
+- Prices in `accounting/pricing.py` are from third-party trackers (unverified against the providers' pages) and only cover the three default models.
+- `/v1/usage` shows only the caller's own key; there is no admin view across keys. Day grouping on Postgres follows the DB session time zone (UTC in the compose setup).
+- The request log has no retention/cleanup and is only exercised against sqlite in tests, not a real Postgres.
 - No SSE keep-alive comments while waiting on a slow first token.
 - Circuit-breaker state is per process; several server instances would each have their own.
-- No rate limiting yet (3.2) and no metrics yet (5.1).
+- No metrics yet (5.1). Rate limits are global defaults, not configurable per key. The Lua script has only been run against `fakeredis`, not a real Redis server.
 - Tables come from `create_all` at startup; no Alembic migrations. No endpoints to list or revoke keys (`revoked_at` is honoured but only settable directly in the DB).
 - Each request does one DB lookup for the key (no cache); revisit in the profiling pass (5.3).
 - No same-provider retry; `Retry-After` on 429 is ignored.

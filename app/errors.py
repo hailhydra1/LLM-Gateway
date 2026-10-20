@@ -6,8 +6,16 @@ from fastapi.responses import JSONResponse
 
 
 class GatewayError(Exception):
-    def __init__(self, status_code: int, message: str, type_: str, code: str | None = None):
+    def __init__(
+        self,
+        status_code: int,
+        message: str,
+        type_: str,
+        code: str | None = None,
+        headers: dict[str, str] | None = None,
+    ):
         super().__init__(message)
+        self.headers = headers
         self.status_code = status_code
         self.message = message
         self.type = type_
@@ -22,7 +30,9 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(GatewayError)
     async def _gateway_error(_: Request, exc: GatewayError) -> JSONResponse:
         return JSONResponse(
-            error_body(exc.message, exc.type, exc.code), status_code=exc.status_code
+            error_body(exc.message, exc.type, exc.code),
+            status_code=exc.status_code,
+            headers=exc.headers,
         )
 
     @app.exception_handler(RequestValidationError)

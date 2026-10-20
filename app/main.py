@@ -2,13 +2,17 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import admin, chat, health
+from app.api import admin, chat, health, usage
 from app.auth.store import KeyStore, SqlKeyStore
 from app.config import Settings, get_settings
 from app.db.session import make_session_factory
 from app.errors import install_error_handlers
 from app.providers.base import Provider
 from app.providers.registry import build_providers
+from app.ratelimit.limiter import RateLimiter, RedisRateLimiter, build_redis
+from app.requestlog.middleware import RequestLogMiddleware
+from app.requestlog.store import RequestLogStore, SqlRequestLogStore
+from app.requestlog.writer import AsyncRequestLogger
 from app.routing.aliases import Target, parse_aliases
 from app.routing.circuit_breaker import InMemoryCircuitBreaker
 from app.routing.fallback import FallbackRouter
@@ -18,23 +22,43 @@ def build_key_store(settings: Settings) -> KeyStore:
     return SqlKeyStore(make_session_factory(settings.database_url))
 
 
+def build_request_log_store(settings: Settings) -> RequestLogStore:
+    return SqlRequestLogStore(make_session_factory(settings.database_url))
+
+
+def build_rate_limiter(settings: Settings) -> RateLimiter:
+    return RedisRateLimiter(
+        build_redis(settings.redis_url), settings.rate_limit_rpm, settings.rate_limit_tokens_per_day
+    )
+
+
 def create_app(
     settings: Settings | None = None,
     providers: dict[str, Provider] | None = None,
     aliases: dict[str, list[Target]] | None = None,
     key_store: KeyStore | None = None,
+    rate_limiter: RateLimiter | None = None,
+    request_log_store: RequestLogStore | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     key_store = key_store or build_key_store(settings)
+    rate_limiter = rate_limiter or build_rate_limiter(settings)
+    request_log_store = request_log_store or build_request_log_store(settings)
+    request_logger = AsyncRequestLogger(request_log_store)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         await key_store.init()
+        await request_log_store.init()
         yield
+        await request_logger.close()  # write out whatever is still queued
 
     app = FastAPI(title=settings.app_name, lifespan=lifespan)
     app.state.settings = settings
     app.state.key_store = key_store
+    app.state.rate_limiter = rate_limiter
+    app.state.request_log_store = request_log_store
+    app.state.request_logger = request_logger
     app.state.providers = providers if providers is not None else build_providers(settings)
     app.state.aliases = aliases if aliases is not None else parse_aliases(settings.model_aliases)
     app.state.router = FallbackRouter(
@@ -49,8 +73,10 @@ def create_app(
         ),
     )
     install_error_handlers(app)
+    app.add_middleware(RequestLogMiddleware, logger=request_logger)
     app.include_router(health.router)
     app.include_router(chat.router)
+    app.include_router(usage.router)
     app.include_router(admin.router)
     return app
 

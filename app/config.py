@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     breaker_recovery_timeout_s: float = 30.0
     breaker_half_open_max_calls: int = 1
 
+    # rate limiting (per API key); tokens per day 0 = unlimited
+    rate_limit_rpm: int = 60
+    rate_limit_tokens_per_day: int = 0
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -10,6 +10,8 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       ADMIN_TOKEN: ${ADMIN_TOKEN:-}
       MODEL_ALIASES: ${MODEL_ALIASES:-}
+      RATE_LIMIT_RPM: ${RATE_LIMIT_RPM:-60}
+      RATE_LIMIT_TOKENS_PER_DAY: ${RATE_LIMIT_TOKENS_PER_DAY:-0}
     depends_on:
       redis:
         condition: service_healthy

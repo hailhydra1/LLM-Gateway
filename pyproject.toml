@@ -10,6 +10,7 @@ dependencies = [
     "pydantic-settings>=2.4",
     "sqlalchemy[asyncio]>=2.0",
     "asyncpg>=0.29",
+    "redis>=5",
 ]
 
 [project.optional-dependencies]
@@ -20,6 +21,7 @@ dev = [
     "openai>=1.40",
     "ruff>=0.6",
     "aiosqlite>=0.20",
+    "fakeredis[lua]>=2.26",
 ]
 
 [build-system]

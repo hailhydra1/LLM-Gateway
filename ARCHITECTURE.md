@@ -62,6 +62,7 @@ app/
   providers/       one adapter per AI provider (Groq, Gemini, Mock)
 tests/             automated tests
 Dockerfile, docker-compose.yml   run app + Redis + Postgres together
+README.md          setup and usage for newcomers
 ```
 
 Layers only depend downward. This keeps each piece testable alone: for example, `routing` can be tested with fake providers and never touches HTTP.

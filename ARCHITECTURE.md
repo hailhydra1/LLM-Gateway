@@ -2,7 +2,7 @@
 
 Living document: describes the code **as it exists now**. `PLAN.md` says what is *planned*; `DEVLOG.md` says what *happened when*. Updated with every feature (see the last section).
 
-_Last updated: 2026-10-20, after feature 4.1 (semantic cache write/read)._
+_Last updated: 2026-10-23, after feature 4.2 (cache benchmark)._
 
 **How to read this doc:** sections 1–2 give the big picture and need no background. Section 3 explains the concepts the code relies on. Sections 4–6 follow a request through the system. Sections 7+ are reference material (files, config, tests) to look things up in.
 
@@ -37,7 +37,7 @@ What it does today:
 | Per-key rate limits: requests/minute and tokens/day (429 + `Retry-After`) | done |
 | Log every request (who, provider, tokens, cost, latency, status) without slowing it | done |
 | Notional cost per request and `GET /v1/usage` spend report | done |
-| Semantic cache: a repeated or paraphrased temperature-0 prompt is answered from Redis without calling a provider | done (threshold untuned until 4.2) |
+| Semantic cache: a repeated or paraphrased temperature-0 prompt is answered from Redis without calling a provider | done (threshold 0.95 chosen from the 4.2 benchmark) |
 | Metrics, demo website | planned (`PLAN.md`) |
 
 ---
@@ -62,6 +62,7 @@ app/
   db/              database table definitions and connection helpers
   routing/         the "brain": which provider to call, fallback, circuit breaker
   providers/       one adapter per AI provider (Groq, Gemini, Mock)
+bench/             benchmark scripts (`build_replay_set.py`, `cache_bench.py`, `replay_set.jsonl`); results in `BENCHMARKS.md`
 tests/             automated tests
 Dockerfile, docker-compose.yml   run app + Redis + Postgres together
 README.md          setup and usage for newcomers
@@ -475,7 +476,7 @@ Run inside the project's `.venv`: `pytest` and `ruff check .` (138 tests at last
 - No metrics yet (5.1). Rate limits are global defaults, not configurable per key. The Lua script has only been run against `fakeredis`, not a real Redis server.
 - Tables come from `create_all` at startup; no Alembic migrations. No endpoints to list or revoke keys (`revoked_at` is honoured but only settable directly in the DB).
 - Each request does one DB lookup for the key (no cache); revisit in the profiling pass (5.3).
-- Semantic cache: the real MiniLM model has not been run yet (tests use a fake embedder); lookup scans every entry of the alias (O(n), fine for hundreds, not millions); entries are shared across API keys (one key can receive an answer first generated for another); a multi-turn conversation is embedded as one string (MiniLM truncates long input); the 0.95 threshold is a guess until the 4.2 benchmark; the first request after startup is slow while the model loads; the Docker image now pulls in PyTorch via `sentence-transformers` (large).
+- Semantic cache: tests use a fake embedder, but `bench/cache_bench.py` runs the real MiniLM model; lookup scans every entry of the alias (O(n), fine for hundreds, not millions); entries are shared across API keys (one key can receive an answer first generated for another); a multi-turn conversation is embedded as one string (MiniLM truncates long input); 0.95 was picked from the 4.2 benchmark on a hand-made prompt set, not real traffic (it saves only ~17% of calls there; many paraphrases score 0.80-0.93); the first request after startup is slow while the model loads; the Docker image now pulls in PyTorch via `sentence-transformers` (large).
 - No same-provider retry; `Retry-After` on 429 is ignored.
 
 ---

@@ -1,0 +1,541 @@
+{"id": 0, "group": "para-01", "kind": "paraphrase", "prompt": "What is the best way to iterate over the lines of a file in Python?"}
+{"id": 1, "group": "single-23", "kind": "singleton", "prompt": "What are the primary colours?"}
+{"id": 2, "group": "term-a metaphor", "kind": "near_miss", "prompt": "What is a metaphor?"}
+{"id": 3, "group": "tr-where is the station-German", "kind": "near_miss", "prompt": "Translate 'where is the station' into German."}
+{"id": 4, "group": "single-06", "kind": "singleton", "prompt": "Write a limerick about a cat who loves boxes."}
+{"id": 5, "group": "term-a neutron star", "kind": "near_miss", "prompt": "What is a neutron star?"}
+{"id": 6, "group": "term-a cache", "kind": "near_miss", "prompt": "What is a cache?"}
+{"id": 7, "group": "temp-0", "kind": "near_miss", "prompt": "Convert 0 degrees Celsius to Fahrenheit."}
+{"id": 8, "group": "para-27", "kind": "paraphrase", "prompt": "How do I remove duplicates from a list in Python?"}
+{"id": 9, "group": "tr-thank you-Italian", "kind": "near_miss", "prompt": "How do you say 'thank you' in Italian?"}
+{"id": 10, "group": "capital-Mexico", "kind": "near_miss", "prompt": "What is the capital of Mexico?"}
+{"id": 11, "group": "para-36", "kind": "paraphrase", "prompt": "What's the velocity of light in a vacuum?"}
+{"id": 12, "group": "single-37", "kind": "singleton", "prompt": "What is the difference between weather and climate?"}
+{"id": 13, "group": "single-21", "kind": "singleton", "prompt": "Explain how a bill becomes law in the United States."}
+{"id": 14, "group": "capital-Kenya", "kind": "near_miss", "prompt": "Kenya's capital city is what?"}
+{"id": 15, "group": "para-29", "kind": "paraphrase", "prompt": "How do I prepare for a job interview?"}
+{"id": 16, "group": "term-a stock", "kind": "near_miss", "prompt": "Explain a stock in simple terms."}
+{"id": 17, "group": "para-33", "kind": "paraphrase", "prompt": "How can I avoid distractions while I work from home?"}
+{"id": 18, "group": "para-23", "kind": "paraphrase", "prompt": "What is machine learning?"}
+{"id": 19, "group": "capital-Vietnam", "kind": "near_miss", "prompt": "Vietnam's capital city is what?"}
+{"id": 20, "group": "term-an enzyme", "kind": "near_miss", "prompt": "Can you give me a short definition of an enzyme?"}
+{"id": 21, "group": "term-democracy", "kind": "near_miss", "prompt": "Can you give me a short definition of democracy?"}
+{"id": 22, "group": "para-24", "kind": "paraphrase", "prompt": "What's the way to center text on a web page with HTML and CSS?"}
+{"id": 23, "group": "tr-good morning-Italian", "kind": "near_miss", "prompt": "How do you say 'good morning' in Italian?"}
+{"id": 24, "group": "capital-Morocco", "kind": "near_miss", "prompt": "Morocco's capital city is what?"}
+{"id": 25, "group": "tr-thank you-Japanese", "kind": "near_miss", "prompt": "Translate 'thank you' into Japanese."}
+{"id": 26, "group": "capital-Germany", "kind": "near_miss", "prompt": "Which city is the capital of Germany?"}
+{"id": 27, "group": "capital-Chile", "kind": "near_miss", "prompt": "Which city is the capital of Chile?"}
+{"id": 28, "group": "capital-Nigeria", "kind": "near_miss", "prompt": "Nigeria's capital city is what?"}
+{"id": 29, "group": "para-03", "kind": "paraphrase", "prompt": "git: how to revert the last commit"}
+{"id": 30, "group": "single-07", "kind": "singleton", "prompt": "How many ounces are in a pound?"}
+{"id": 31, "group": "term-DNA", "kind": "near_miss", "prompt": "Explain DNA in simple terms."}
+{"id": 32, "group": "term-a metaphor", "kind": "near_miss", "prompt": "Can you give me a short definition of a metaphor?"}
+{"id": 33, "group": "temp-50", "kind": "near_miss", "prompt": "Convert 50 degrees Celsius to Fahrenheit."}
+{"id": 34, "group": "temp-75", "kind": "near_miss", "prompt": "What is 75°C in Fahrenheit?"}
+{"id": 35, "group": "term-a microservice", "kind": "near_miss", "prompt": "What is a microservice?"}
+{"id": 36, "group": "para-22", "kind": "paraphrase", "prompt": "How do I get higher quality sleep at night?"}
+{"id": 37, "group": "single-08", "kind": "singleton", "prompt": "Who painted the Mona Lisa?"}
+{"id": 38, "group": "single-04", "kind": "singleton", "prompt": "Summarise the plot of Romeo and Juliet in three sentences."}
+{"id": 39, "group": "para-07", "kind": "paraphrase", "prompt": "What is the difference between TCP and UDP?"}
+{"id": 40, "group": "para-03", "kind": "paraphrase", "prompt": "How do I undo the last git commit?"}
+{"id": 41, "group": "capital-France", "kind": "near_miss", "prompt": "Which city is the capital of France?"}
+{"id": 42, "group": "temp-0", "kind": "near_miss", "prompt": "What is 0°C in Fahrenheit?"}
+{"id": 43, "group": "capital-Germany", "kind": "near_miss", "prompt": "What is the capital of Germany?"}
+{"id": 44, "group": "single-34", "kind": "singleton", "prompt": "How do I tie a bowline knot?"}
+{"id": 45, "group": "single-27", "kind": "singleton", "prompt": "What is the plot of the movie Inception?"}
+{"id": 46, "group": "para-17", "kind": "paraphrase", "prompt": "Why does Earth have seasons?"}
+{"id": 47, "group": "tr-thank you-German", "kind": "near_miss", "prompt": "How do you say 'thank you' in German?"}
+{"id": 48, "group": "capital-Vietnam", "kind": "near_miss", "prompt": "Which city is the capital of Vietnam?"}
+{"id": 49, "group": "term-a bond", "kind": "near_miss", "prompt": "Explain a bond in simple terms."}
+{"id": 50, "group": "term-a metaphor", "kind": "repeat", "prompt": "Can you give me a short definition of a metaphor?"}
+{"id": 51, "group": "term-a mutex", "kind": "near_miss", "prompt": "Explain a mutex in simple terms."}
+{"id": 52, "group": "capital-Chile", "kind": "near_miss", "prompt": "What is the capital of Chile?"}
+{"id": 53, "group": "term-a stock", "kind": "near_miss", "prompt": "What is a stock?"}
+{"id": 54, "group": "capital-France", "kind": "repeat", "prompt": "Which city is the capital of France?"}
+{"id": 55, "group": "capital-Mexico", "kind": "near_miss", "prompt": "Mexico's capital city is what?"}
+{"id": 56, "group": "term-an ETF", "kind": "near_miss", "prompt": "What is an ETF?"}
+{"id": 57, "group": "temp-100", "kind": "near_miss", "prompt": "What is 100°C in Fahrenheit?"}
+{"id": 58, "group": "para-15", "kind": "paraphrase", "prompt": "What are the health benefits of regular exercise?"}
+{"id": 59, "group": "temp-37", "kind": "near_miss", "prompt": "What is 37°C in Fahrenheit?"}
+{"id": 60, "group": "para-26", "kind": "paraphrase", "prompt": "How can I pick up a new language in a short time?"}
+{"id": 61, "group": "capital-Canada", "kind": "near_miss", "prompt": "Which city is the capital of Canada?"}
+{"id": 62, "group": "single-32", "kind": "singleton", "prompt": "Write a short bedtime story about a sleepy dragon."}
+{"id": 63, "group": "tr-thank you-French", "kind": "near_miss", "prompt": "How do you say 'thank you' in French?"}
+{"id": 64, "group": "term-a sonnet", "kind": "near_miss", "prompt": "Can you give me a short definition of a sonnet?"}
+{"id": 65, "group": "term-an index fund", "kind": "near_miss", "prompt": "Explain an index fund in simple terms."}
+{"id": 66, "group": "single-39", "kind": "singleton", "prompt": "How do bees make honey?"}
+{"id": 67, "group": "para-08", "kind": "paraphrase", "prompt": "pip install a library, how?"}
+{"id": 68, "group": "single-02", "kind": "singleton", "prompt": "What were the main causes of the French Revolution?"}
+{"id": 69, "group": "tr-how much does this cost-Spanish", "kind": "near_miss", "prompt": "Translate 'how much does this cost' into Spanish."}
+{"id": 70, "group": "tr-thank you-French", "kind": "near_miss", "prompt": "Translate 'thank you' into French."}
+{"id": 71, "group": "para-31", "kind": "paraphrase", "prompt": "Tips for cutting my grocery bill"}
+{"id": 72, "group": "term-a hash table", "kind": "near_miss", "prompt": "What is a hash table?"}
+{"id": 73, "group": "term-a load balancer", "kind": "near_miss", "prompt": "Explain a load balancer in simple terms."}
+{"id": 74, "group": "single-51", "kind": "singleton", "prompt": "Who discovered penicillin?"}
+{"id": 75, "group": "term-socialism", "kind": "near_miss", "prompt": "Explain socialism in simple terms."}
+{"id": 76, "group": "term-a stock", "kind": "near_miss", "prompt": "Can you give me a short definition of a stock?"}
+{"id": 77, "group": "single-29", "kind": "singleton", "prompt": "Explain the offside rule in football."}
+{"id": 78, "group": "single-56", "kind": "singleton", "prompt": "What are the planets of the solar system in order?"}
+{"id": 79, "group": "term-a microservice", "kind": "near_miss", "prompt": "Can you give me a short definition of a microservice?"}
+{"id": 80, "group": "para-28", "kind": "paraphrase", "prompt": "Explain binary search."}
+{"id": 81, "group": "single-05", "kind": "singleton", "prompt": "What is the tallest mountain in South America?"}
+{"id": 82, "group": "term-a tsunami", "kind": "near_miss", "prompt": "Can you give me a short definition of a tsunami?"}
+{"id": 83, "group": "para-16", "kind": "paraphrase", "prompt": "How do I boil an egg?"}
+{"id": 84, "group": "capital-Finland", "kind": "near_miss", "prompt": "Which city is the capital of Finland?"}
+{"id": 85, "group": "para-17", "kind": "paraphrase", "prompt": "Explain why we have summer and winter."}
+{"id": 86, "group": "para-31", "kind": "paraphrase", "prompt": "What are some ways to spend less on groceries?"}
+{"id": 87, "group": "single-06", "kind": "repeat", "prompt": "Write a limerick about a cat who loves boxes."}
+{"id": 88, "group": "term-a deadlock", "kind": "near_miss", "prompt": "Explain a deadlock in simple terms."}
+{"id": 89, "group": "para-30", "kind": "paraphrase", "prompt": "Can you tell me what the Pythagorean theorem says?"}
+{"id": 90, "group": "tr-where is the station-Spanish", "kind": "near_miss", "prompt": "Translate 'where is the station' into Spanish."}
+{"id": 91, "group": "tr-where is the station-Japanese", "kind": "near_miss", "prompt": "Translate 'where is the station' into Japanese."}
+{"id": 92, "group": "para-20", "kind": "paraphrase", "prompt": "Can you explain inflation in economics?"}
+{"id": 93, "group": "capital-Sweden", "kind": "near_miss", "prompt": "Sweden's capital city is what?"}
+{"id": 94, "group": "para-05", "kind": "paraphrase", "prompt": "What is a JOIN in SQL used for?"}
+{"id": 95, "group": "capital-Japan", "kind": "near_miss", "prompt": "Japan's capital city is what?"}
+{"id": 96, "group": "term-a compiler", "kind": "near_miss", "prompt": "Explain a compiler in simple terms."}
+{"id": 97, "group": "para-26", "kind": "repeat", "prompt": "How can I pick up a new language in a short time?"}
+{"id": 98, "group": "capital-Kenya", "kind": "repeat", "prompt": "Kenya's capital city is what?"}
+{"id": 99, "group": "para-28", "kind": "paraphrase", "prompt": "Can you describe what binary search is?"}
+{"id": 100, "group": "single-12", "kind": "singleton", "prompt": "Write a SQL query that returns the ten most recent orders."}
+{"id": 101, "group": "term-a haiku", "kind": "near_miss", "prompt": "What is a haiku?"}
+{"id": 102, "group": "term-a monarchy", "kind": "near_miss", "prompt": "What is a monarchy?"}
+{"id": 103, "group": "para-29", "kind": "repeat", "prompt": "How do I prepare for a job interview?"}
+{"id": 104, "group": "para-29", "kind": "paraphrase", "prompt": "Tips for preparing for a job interview"}
+{"id": 105, "group": "capital-Brazil", "kind": "near_miss", "prompt": "Which city is the capital of Brazil?"}
+{"id": 106, "group": "term-a haiku", "kind": "near_miss", "prompt": "Can you give me a short definition of a haiku?"}
+{"id": 107, "group": "para-24", "kind": "paraphrase", "prompt": "How do I center text in HTML?"}
+{"id": 108, "group": "tr-where is the station-French", "kind": "near_miss", "prompt": "Translate 'where is the station' into French."}
+{"id": 109, "group": "term-a black hole", "kind": "near_miss", "prompt": "What is a black hole?"}
+{"id": 110, "group": "para-32", "kind": "paraphrase", "prompt": "What is a database index?"}
+{"id": 111, "group": "single-16", "kind": "singleton", "prompt": "How many bones are in the adult human body?"}
+{"id": 112, "group": "para-13", "kind": "paraphrase", "prompt": "How is a thread different from a process?"}
+{"id": 113, "group": "term-a glacier", "kind": "near_miss", "prompt": "Can you give me a short definition of a glacier?"}
+{"id": 114, "group": "term-a bond", "kind": "near_miss", "prompt": "Can you give me a short definition of a bond?"}
+{"id": 115, "group": "capital-Canada", "kind": "near_miss", "prompt": "What is the capital of Canada?"}
+{"id": 116, "group": "single-35", "kind": "singleton", "prompt": "Explain what a prime number is and list the first ten."}
+{"id": 117, "group": "para-14", "kind": "paraphrase", "prompt": "What's the best way to brew coffee at home?"}
+{"id": 118, "group": "single-55", "kind": "singleton", "prompt": "Write a tagline for an eco-friendly water bottle."}
+{"id": 119, "group": "capital-Thailand", "kind": "near_miss", "prompt": "What is the capital of Thailand?"}
+{"id": 120, "group": "temp-15", "kind": "near_miss", "prompt": "Convert 15 degrees Celsius to Fahrenheit."}
+{"id": 121, "group": "temp-20", "kind": "near_miss", "prompt": "What is 20°C in Fahrenheit?"}
+{"id": 122, "group": "para-12", "kind": "paraphrase", "prompt": "How do I check if a key exists in a Python dictionary?"}
+{"id": 123, "group": "term-a metaphor", "kind": "near_miss", "prompt": "Explain a metaphor in simple terms."}
+{"id": 124, "group": "capital-Hungary", "kind": "near_miss", "prompt": "What is the capital of Hungary?"}
+{"id": 125, "group": "tr-good morning-Spanish", "kind": "near_miss", "prompt": "How do you say 'good morning' in Spanish?"}
+{"id": 126, "group": "term-RNA", "kind": "near_miss", "prompt": "What is RNA?"}
+{"id": 127, "group": "term-a glacier", "kind": "near_miss", "prompt": "Explain a glacier in simple terms."}
+{"id": 128, "group": "single-52", "kind": "singleton", "prompt": "Translate 'the library is closed today' into Spanish."}
+{"id": 129, "group": "para-06", "kind": "paraphrase", "prompt": "What's the way to horizontally and vertically center a div with CSS?"}
+{"id": 130, "group": "single-22", "kind": "singleton", "prompt": "Suggest a weekend itinerary for Lisbon."}
+{"id": 131, "group": "term-a haiku", "kind": "near_miss", "prompt": "Explain a haiku in simple terms."}
+{"id": 132, "group": "para-07", "kind": "paraphrase", "prompt": "TCP vs UDP: how do they differ?"}
+{"id": 133, "group": "term-a firewall", "kind": "near_miss", "prompt": "Can you give me a short definition of a firewall?"}
+{"id": 134, "group": "capital-Nigeria", "kind": "near_miss", "prompt": "What is the capital of Nigeria?"}
+{"id": 135, "group": "capital-Japan", "kind": "near_miss", "prompt": "Which city is the capital of Japan?"}
+{"id": 136, "group": "term-a bacterium", "kind": "near_miss", "prompt": "What is a bacterium?"}
+{"id": 137, "group": "temp-40", "kind": "near_miss", "prompt": "Convert 40 degrees Celsius to Fahrenheit."}
+{"id": 138, "group": "capital-Ireland", "kind": "near_miss", "prompt": "Which city is the capital of Ireland?"}
+{"id": 139, "group": "capital-India", "kind": "near_miss", "prompt": "Which city is the capital of India?"}
+{"id": 140, "group": "para-02", "kind": "paraphrase", "prompt": "How do tuples differ from lists in Python?"}
+{"id": 141, "group": "para-28", "kind": "paraphrase", "prompt": "How does the binary search algorithm work?"}
+{"id": 142, "group": "term-an allegory", "kind": "near_miss", "prompt": "Explain an allegory in simple terms."}
+{"id": 143, "group": "single-50", "kind": "singleton", "prompt": "What are the symptoms of dehydration?"}
+{"id": 144, "group": "para-25", "kind": "paraphrase", "prompt": "What is the difference between HTTP and HTTPS?"}
+{"id": 145, "group": "capital-Argentina", "kind": "near_miss", "prompt": "What is the capital of Argentina?"}
+{"id": 146, "group": "term-a load balancer", "kind": "near_miss", "prompt": "What is a load balancer?"}
+{"id": 147, "group": "single-45", "kind": "singleton", "prompt": "What is the capital gains tax?"}
+{"id": 148, "group": "single-00", "kind": "singleton", "prompt": "Write a haiku about autumn rain."}
+{"id": 149, "group": "term-a monarchy", "kind": "near_miss", "prompt": "Can you give me a short definition of a monarchy?"}
+{"id": 150, "group": "single-18", "kind": "singleton", "prompt": "Give me a 20 minute bodyweight workout."}
+{"id": 151, "group": "capital-Italy", "kind": "near_miss", "prompt": "Which city is the capital of Italy?"}
+{"id": 152, "group": "temp-75", "kind": "near_miss", "prompt": "Convert 75 degrees Celsius to Fahrenheit."}
+{"id": 153, "group": "term-DNS", "kind": "near_miss", "prompt": "What is DNS?"}
+{"id": 154, "group": "tr-how much does this cost-Japanese", "kind": "near_miss", "prompt": "How do you say 'how much does this cost' in Japanese?"}
+{"id": 155, "group": "single-33", "kind": "singleton", "prompt": "What is the population of Iceland?"}
+{"id": 156, "group": "para-10", "kind": "paraphrase", "prompt": "What's the way to sort a Python dict by its values?"}
+{"id": 157, "group": "term-a container", "kind": "near_miss", "prompt": "Explain a container in simple terms."}
+{"id": 158, "group": "capital-Turkey", "kind": "near_miss", "prompt": "Turkey's capital city is what?"}
+{"id": 159, "group": "capital-Norway", "kind": "near_miss", "prompt": "Which city is the capital of Norway?"}
+{"id": 160, "group": "term-a glacier", "kind": "near_miss", "prompt": "What is a glacier?"}
+{"id": 161, "group": "para-01", "kind": "paraphrase", "prompt": "How do I read a file line by line in Python?"}
+{"id": 162, "group": "para-22", "kind": "repeat", "prompt": "How do I get higher quality sleep at night?"}
+{"id": 163, "group": "capital-Canada", "kind": "near_miss", "prompt": "Canada's capital city is what?"}
+{"id": 164, "group": "para-32", "kind": "paraphrase", "prompt": "Explain database indexes."}
+{"id": 165, "group": "capital-Poland", "kind": "near_miss", "prompt": "Poland's capital city is what?"}
+{"id": 166, "group": "tr-good morning-Japanese", "kind": "near_miss", "prompt": "Translate 'good morning' into Japanese."}
+{"id": 167, "group": "para-37", "kind": "paraphrase", "prompt": "How do I keep my houseplants alive?"}
+{"id": 168, "group": "para-31", "kind": "paraphrase", "prompt": "How do I save money on groceries?"}
+{"id": 169, "group": "para-16", "kind": "paraphrase", "prompt": "How long should I boil an egg for?"}
+{"id": 170, "group": "term-RNA", "kind": "near_miss", "prompt": "Explain RNA in simple terms."}
+{"id": 171, "group": "single-48", "kind": "singleton", "prompt": "What is the smallest country in the world?"}
+{"id": 172, "group": "term-an earthquake", "kind": "near_miss", "prompt": "Explain an earthquake in simple terms."}
+{"id": 173, "group": "term-a bacterium", "kind": "repeat", "prompt": "What is a bacterium?"}
+{"id": 174, "group": "term-an ETF", "kind": "near_miss", "prompt": "Explain an ETF in simple terms."}
+{"id": 175, "group": "tr-thank you-Spanish", "kind": "near_miss", "prompt": "How do you say 'thank you' in Spanish?"}
+{"id": 176, "group": "term-a cache", "kind": "repeat", "prompt": "What is a cache?"}
+{"id": 177, "group": "temp-80", "kind": "near_miss", "prompt": "What is 80°C in Fahrenheit?"}
+{"id": 178, "group": "term-a sonnet", "kind": "near_miss", "prompt": "Explain a sonnet in simple terms."}
+{"id": 179, "group": "tr-where is the station-Spanish", "kind": "near_miss", "prompt": "How do you say 'where is the station' in Spanish?"}
+{"id": 180, "group": "capital-Sweden", "kind": "near_miss", "prompt": "Which city is the capital of Sweden?"}
+{"id": 181, "group": "para-13", "kind": "paraphrase", "prompt": "Processes vs threads: what's the difference?"}
+{"id": 182, "group": "para-02", "kind": "paraphrase", "prompt": "Explain list versus tuple in Python."}
+{"id": 183, "group": "term-DNA", "kind": "near_miss", "prompt": "What is DNA?"}
+{"id": 184, "group": "tr-how much does this cost-French", "kind": "near_miss", "prompt": "How do you say 'how much does this cost' in French?"}
+{"id": 185, "group": "para-25", "kind": "paraphrase", "prompt": "HTTP vs HTTPS: what's different?"}
+{"id": 186, "group": "capital-Peru", "kind": "near_miss", "prompt": "Which city is the capital of Peru?"}
+{"id": 187, "group": "capital-Greece", "kind": "near_miss", "prompt": "Greece's capital city is what?"}
+{"id": 188, "group": "temp-10", "kind": "near_miss", "prompt": "What is 10°C in Fahrenheit?"}
+{"id": 189, "group": "para-16", "kind": "paraphrase", "prompt": "What's the right way to boil an egg?"}
+{"id": 190, "group": "para-15", "kind": "paraphrase", "prompt": "How does exercising regularly benefit your health?"}
+{"id": 191, "group": "term-a virus", "kind": "near_miss", "prompt": "Explain a virus in simple terms."}
+{"id": 192, "group": "term-a deadlock", "kind": "near_miss", "prompt": "What is a deadlock?"}
+{"id": 193, "group": "capital-Sweden", "kind": "near_miss", "prompt": "What is the capital of Sweden?"}
+{"id": 194, "group": "tr-thank you-German", "kind": "near_miss", "prompt": "Translate 'thank you' into German."}
+{"id": 195, "group": "para-33", "kind": "paraphrase", "prompt": "Tips for staying focused when working from home"}
+{"id": 196, "group": "temp-80", "kind": "near_miss", "prompt": "Convert 80 degrees Celsius to Fahrenheit."}
+{"id": 197, "group": "para-17", "kind": "paraphrase", "prompt": "What causes the seasons on Earth?"}
+{"id": 198, "group": "term-a volcano", "kind": "near_miss", "prompt": "What is a volcano?"}
+{"id": 199, "group": "para-20", "kind": "paraphrase", "prompt": "Explain inflation to me."}
+{"id": 200, "group": "tr-where is the station-French", "kind": "near_miss", "prompt": "How do you say 'where is the station' in French?"}
+{"id": 201, "group": "capital-Australia", "kind": "near_miss", "prompt": "What is the capital of Australia?"}
+{"id": 202, "group": "para-21", "kind": "paraphrase", "prompt": "Tips for writing a good cover letter"}
+{"id": 203, "group": "temp-40", "kind": "near_miss", "prompt": "What is 40°C in Fahrenheit?"}
+{"id": 204, "group": "term-a virus", "kind": "near_miss", "prompt": "Can you give me a short definition of a virus?"}
+{"id": 205, "group": "tr-thank you-Spanish", "kind": "near_miss", "prompt": "Translate 'thank you' into Spanish."}
+{"id": 206, "group": "single-01", "kind": "singleton", "prompt": "Give me a recipe for vegetable lasagna."}
+{"id": 207, "group": "para-04", "kind": "paraphrase", "prompt": "git create branch"}
+{"id": 208, "group": "term-a neutron star", "kind": "near_miss", "prompt": "Can you give me a short definition of a neutron star?"}
+{"id": 209, "group": "capital-Mexico", "kind": "near_miss", "prompt": "Which city is the capital of Mexico?"}
+{"id": 210, "group": "term-an allegory", "kind": "near_miss", "prompt": "What is an allegory?"}
+{"id": 211, "group": "para-12", "kind": "paraphrase", "prompt": "What's the way to test whether a dict has a given key in Python?"}
+{"id": 212, "group": "capital-Peru", "kind": "near_miss", "prompt": "Peru's capital city is what?"}
+{"id": 213, "group": "single-10", "kind": "singleton", "prompt": "Recommend three classic science fiction novels."}
+{"id": 214, "group": "para-36", "kind": "paraphrase", "prompt": "What is the speed of light?"}
+{"id": 215, "group": "tr-thank you-Japanese", "kind": "near_miss", "prompt": "How do you say 'thank you' in Japanese?"}
+{"id": 216, "group": "para-37", "kind": "paraphrase", "prompt": "What's the best way to care for houseplants?"}
+{"id": 217, "group": "single-23", "kind": "repeat", "prompt": "What are the primary colours?"}
+{"id": 218, "group": "capital-China", "kind": "near_miss", "prompt": "China's capital city is what?"}
+{"id": 219, "group": "temp-60", "kind": "near_miss", "prompt": "Convert 60 degrees Celsius to Fahrenheit."}
+{"id": 220, "group": "capital-Greece", "kind": "repeat", "prompt": "Greece's capital city is what?"}
+{"id": 221, "group": "single-53", "kind": "singleton", "prompt": "How many days are in a leap year?"}
+{"id": 222, "group": "temp-30", "kind": "near_miss", "prompt": "What is 30°C in Fahrenheit?"}
+{"id": 223, "group": "temp-10", "kind": "near_miss", "prompt": "Convert 10 degrees Celsius to Fahrenheit."}
+{"id": 224, "group": "term-RNA", "kind": "near_miss", "prompt": "Can you give me a short definition of RNA?"}
+{"id": 225, "group": "term-a bacterium", "kind": "near_miss", "prompt": "Can you give me a short definition of a bacterium?"}
+{"id": 226, "group": "term-an enzyme", "kind": "near_miss", "prompt": "Explain an enzyme in simple terms."}
+{"id": 227, "group": "para-37", "kind": "paraphrase", "prompt": "Tips for keeping indoor plants healthy"}
+{"id": 228, "group": "term-a recession", "kind": "near_miss", "prompt": "Can you give me a short definition of a recession?"}
+{"id": 229, "group": "para-04", "kind": "paraphrase", "prompt": "How do I create a new branch in git?"}
+{"id": 230, "group": "tr-good morning-German", "kind": "near_miss", "prompt": "How do you say 'good morning' in German?"}
+{"id": 231, "group": "term-a microservice", "kind": "repeat", "prompt": "What is a microservice?"}
+{"id": 232, "group": "term-socialism", "kind": "near_miss", "prompt": "Can you give me a short definition of socialism?"}
+{"id": 233, "group": "single-28", "kind": "singleton", "prompt": "Give me five icebreaker questions for a team meeting."}
+{"id": 234, "group": "para-01", "kind": "paraphrase", "prompt": "Python read file line by line"}
+{"id": 235, "group": "term-DNS", "kind": "near_miss", "prompt": "Explain DNS in simple terms."}
+{"id": 236, "group": "single-17", "kind": "singleton", "prompt": "What is the longest river in Africa?"}
+{"id": 237, "group": "capital-Portugal", "kind": "near_miss", "prompt": "Portugal's capital city is what?"}
+{"id": 238, "group": "capital-Germany", "kind": "repeat", "prompt": "What is the capital of Germany?"}
+{"id": 239, "group": "temp-25", "kind": "near_miss", "prompt": "Convert 25 degrees Celsius to Fahrenheit."}
+{"id": 240, "group": "capital-Argentina", "kind": "near_miss", "prompt": "Which city is the capital of Argentina?"}
+{"id": 241, "group": "term-an index fund", "kind": "near_miss", "prompt": "Can you give me a short definition of an index fund?"}
+{"id": 242, "group": "capital-Ireland", "kind": "near_miss", "prompt": "What is the capital of Ireland?"}
+{"id": 243, "group": "single-24", "kind": "singleton", "prompt": "Write a bash one-liner that counts the lines in every .py file."}
+{"id": 244, "group": "capital-Portugal", "kind": "near_miss", "prompt": "What is the capital of Portugal?"}
+{"id": 245, "group": "para-30", "kind": "repeat", "prompt": "Can you tell me what the Pythagorean theorem says?"}
+{"id": 246, "group": "single-41", "kind": "singleton", "prompt": "Give me tips for a first marathon."}
+{"id": 247, "group": "capital-Japan", "kind": "near_miss", "prompt": "What is the capital of Japan?"}
+{"id": 248, "group": "capital-Norway", "kind": "near_miss", "prompt": "Norway's capital city is what?"}
+{"id": 249, "group": "para-29", "kind": "paraphrase", "prompt": "What's the best way to get ready for an interview?"}
+{"id": 250, "group": "para-36", "kind": "paraphrase", "prompt": "How fast does light travel?"}
+{"id": 251, "group": "para-33", "kind": "paraphrase", "prompt": "How do I stay focused while working from home?"}
+{"id": 252, "group": "para-10", "kind": "paraphrase", "prompt": "Show me how to order a dictionary according to its values in Python."}
+{"id": 253, "group": "term-a palindrome", "kind": "near_miss", "prompt": "Explain a palindrome in simple terms."}
+{"id": 254, "group": "para-22", "kind": "paraphrase", "prompt": "How can I improve my sleep?"}
+{"id": 255, "group": "temp-90", "kind": "near_miss", "prompt": "What is 90°C in Fahrenheit?"}
+{"id": 256, "group": "capital-Spain", "kind": "near_miss", "prompt": "Which city is the capital of Spain?"}
+{"id": 257, "group": "para-23", "kind": "paraphrase", "prompt": "Can you tell me what machine learning is?"}
+{"id": 258, "group": "temp-20", "kind": "near_miss", "prompt": "Convert 20 degrees Celsius to Fahrenheit."}
+{"id": 259, "group": "single-38", "kind": "singleton", "prompt": "Write a Python function that checks whether a number is prime."}
+{"id": 260, "group": "term-socialism", "kind": "near_miss", "prompt": "What is socialism?"}
+{"id": 261, "group": "term-a firewall", "kind": "near_miss", "prompt": "What is a firewall?"}
+{"id": 262, "group": "capital-Germany", "kind": "near_miss", "prompt": "Germany's capital city is what?"}
+{"id": 263, "group": "single-25", "kind": "singleton", "prompt": "Why do cats purr?"}
+{"id": 264, "group": "term-DNA", "kind": "near_miss", "prompt": "Can you give me a short definition of DNA?"}
+{"id": 265, "group": "para-30", "kind": "paraphrase", "prompt": "State the Pythagorean theorem for me."}
+{"id": 266, "group": "capital-Finland", "kind": "near_miss", "prompt": "Finland's capital city is what?"}
+{"id": 267, "group": "temp-50", "kind": "near_miss", "prompt": "What is 50°C in Fahrenheit?"}
+{"id": 268, "group": "term-an enzyme", "kind": "near_miss", "prompt": "What is an enzyme?"}
+{"id": 269, "group": "capital-Turkey", "kind": "near_miss", "prompt": "What is the capital of Turkey?"}
+{"id": 270, "group": "term-a VPN", "kind": "near_miss", "prompt": "What is a VPN?"}
+{"id": 271, "group": "term-capitalism", "kind": "near_miss", "prompt": "Can you give me a short definition of capitalism?"}
+{"id": 272, "group": "capital-Morocco", "kind": "near_miss", "prompt": "Which city is the capital of Morocco?"}
+{"id": 273, "group": "term-an earthquake", "kind": "near_miss", "prompt": "What is an earthquake?"}
+{"id": 274, "group": "para-00", "kind": "paraphrase", "prompt": "What's the way to reverse a string in Python?"}
+{"id": 275, "group": "capital-France", "kind": "near_miss", "prompt": "France's capital city is what?"}
+{"id": 276, "group": "capital-Egypt", "kind": "near_miss", "prompt": "Which city is the capital of Egypt?"}
+{"id": 277, "group": "term-a black hole", "kind": "near_miss", "prompt": "Can you give me a short definition of a black hole?"}
+{"id": 278, "group": "term-a compiler", "kind": "near_miss", "prompt": "Can you give me a short definition of a compiler?"}
+{"id": 279, "group": "single-34", "kind": "repeat", "prompt": "How do I tie a bowline knot?"}
+{"id": 280, "group": "para-29", "kind": "paraphrase", "prompt": "How should I prepare before going to an interview?"}
+{"id": 281, "group": "temp-25", "kind": "near_miss", "prompt": "What is 25°C in Fahrenheit?"}
+{"id": 282, "group": "term-a bond", "kind": "repeat", "prompt": "Can you give me a short definition of a bond?"}
+{"id": 283, "group": "temp-60", "kind": "near_miss", "prompt": "What is 60°C in Fahrenheit?"}
+{"id": 284, "group": "para-06", "kind": "paraphrase", "prompt": "CSS center a div"}
+{"id": 285, "group": "term-a volcano", "kind": "near_miss", "prompt": "Can you give me a short definition of a volcano?"}
+{"id": 286, "group": "para-38", "kind": "paraphrase", "prompt": "What is a mortgage?"}
+{"id": 287, "group": "term-capitalism", "kind": "near_miss", "prompt": "Explain capitalism in simple terms."}
+{"id": 288, "group": "temp-15", "kind": "near_miss", "prompt": "What is 15°C in Fahrenheit?"}
+{"id": 289, "group": "term-an allegory", "kind": "near_miss", "prompt": "Can you give me a short definition of an allegory?"}
+{"id": 290, "group": "single-26", "kind": "singleton", "prompt": "How do vaccines train the immune system?"}
+{"id": 291, "group": "term-DNS", "kind": "near_miss", "prompt": "Can you give me a short definition of DNS?"}
+{"id": 292, "group": "tr-good morning-Spanish", "kind": "near_miss", "prompt": "Translate 'good morning' into Spanish."}
+{"id": 293, "group": "single-56", "kind": "repeat", "prompt": "What are the planets of the solar system in order?"}
+{"id": 294, "group": "capital-Norway", "kind": "near_miss", "prompt": "What is the capital of Norway?"}
+{"id": 295, "group": "capital-Finland", "kind": "near_miss", "prompt": "What is the capital of Finland?"}
+{"id": 296, "group": "para-35", "kind": "paraphrase", "prompt": "Python string to int"}
+{"id": 297, "group": "para-33", "kind": "paraphrase", "prompt": "What's the best way to concentrate when working remotely?"}
+{"id": 298, "group": "para-11", "kind": "paraphrase", "prompt": "What's the purpose of Docker?"}
+{"id": 299, "group": "term-a VPN", "kind": "near_miss", "prompt": "Can you give me a short definition of a VPN?"}
+{"id": 300, "group": "para-19", "kind": "paraphrase", "prompt": "What makes the sky look blue?"}
+{"id": 301, "group": "capital-Italy", "kind": "near_miss", "prompt": "Italy's capital city is what?"}
+{"id": 302, "group": "capital-Greece", "kind": "near_miss", "prompt": "What is the capital of Greece?"}
+{"id": 303, "group": "para-38", "kind": "paraphrase", "prompt": "What does it mean to take out a mortgage?"}
+{"id": 304, "group": "term-a container", "kind": "near_miss", "prompt": "Can you give me a short definition of a container?"}
+{"id": 305, "group": "term-a monarchy", "kind": "repeat", "prompt": "Can you give me a short definition of a monarchy?"}
+{"id": 306, "group": "para-35", "kind": "paraphrase", "prompt": "Show me how to parse an integer from a string in Python."}
+{"id": 307, "group": "capital-Kenya", "kind": "near_miss", "prompt": "What is the capital of Kenya?"}
+{"id": 308, "group": "para-26", "kind": "paraphrase", "prompt": "Tips for learning a language fast"}
+{"id": 309, "group": "term-a recession", "kind": "near_miss", "prompt": "Explain a recession in simple terms."}
+{"id": 310, "group": "capital-Nigeria", "kind": "near_miss", "prompt": "Which city is the capital of Nigeria?"}
+{"id": 311, "group": "capital-Turkey", "kind": "near_miss", "prompt": "Which city is the capital of Turkey?"}
+{"id": 312, "group": "temp-120", "kind": "near_miss", "prompt": "What is 120°C in Fahrenheit?"}
+{"id": 313, "group": "para-27", "kind": "paraphrase", "prompt": "Show me how to get rid of repeated elements in a list in Python."}
+{"id": 314, "group": "para-18", "kind": "paraphrase", "prompt": "Can you describe how plants perform photosynthesis?"}
+{"id": 315, "group": "tr-how much does this cost-French", "kind": "near_miss", "prompt": "Translate 'how much does this cost' into French."}
+{"id": 316, "group": "para-07", "kind": "paraphrase", "prompt": "Explain the differences between the TCP and UDP protocols."}
+{"id": 317, "group": "para-00", "kind": "paraphrase", "prompt": "How do I reverse a string in Python?"}
+{"id": 318, "group": "temp-30", "kind": "near_miss", "prompt": "Convert 30 degrees Celsius to Fahrenheit."}
+{"id": 319, "group": "capital-Spain", "kind": "near_miss", "prompt": "Spain's capital city is what?"}
+{"id": 320, "group": "single-15", "kind": "singleton", "prompt": "Draft a polite email declining a meeting invitation."}
+{"id": 321, "group": "term-a mutex", "kind": "near_miss", "prompt": "What is a mutex?"}
+{"id": 322, "group": "para-18", "kind": "paraphrase", "prompt": "What is the process of photosynthesis?"}
+{"id": 323, "group": "para-21", "kind": "paraphrase", "prompt": "How do I write a cover letter?"}
+{"id": 324, "group": "single-13", "kind": "singleton", "prompt": "Explain the rules of chess castling."}
+{"id": 325, "group": "para-16", "kind": "paraphrase", "prompt": "Tell me how to cook a boiled egg."}
+{"id": 326, "group": "tr-how much does this cost-French", "kind": "repeat", "prompt": "How do you say 'how much does this cost' in French?"}
+{"id": 327, "group": "para-17", "kind": "paraphrase", "prompt": "What is the reason for the changing seasons on our planet?"}
+{"id": 328, "group": "tr-where is the station-Japanese", "kind": "near_miss", "prompt": "How do you say 'where is the station' in Japanese?"}
+{"id": 329, "group": "temp-37", "kind": "near_miss", "prompt": "Convert 37 degrees Celsius to Fahrenheit."}
+{"id": 330, "group": "term-a mutex", "kind": "near_miss", "prompt": "Can you give me a short definition of a mutex?"}
+{"id": 331, "group": "single-25", "kind": "repeat", "prompt": "Why do cats purr?"}
+{"id": 332, "group": "term-a linked list", "kind": "near_miss", "prompt": "What is a linked list?"}
+{"id": 333, "group": "para-19", "kind": "paraphrase", "prompt": "Explain why the sky is blue."}
+{"id": 334, "group": "term-a container", "kind": "near_miss", "prompt": "What is a container?"}
+{"id": 335, "group": "capital-Brazil", "kind": "near_miss", "prompt": "What is the capital of Brazil?"}
+{"id": 336, "group": "para-07", "kind": "paraphrase", "prompt": "How is UDP different from TCP?"}
+{"id": 337, "group": "single-03", "kind": "singleton", "prompt": "Suggest a name for a bakery that specialises in sourdough."}
+{"id": 338, "group": "para-26", "kind": "paraphrase", "prompt": "How do I learn a new language quickly?"}
+{"id": 339, "group": "single-45", "kind": "repeat", "prompt": "What is the capital gains tax?"}
+{"id": 340, "group": "term-DNA", "kind": "repeat", "prompt": "Explain DNA in simple terms."}
+{"id": 341, "group": "tr-how much does this cost-Italian", "kind": "near_miss", "prompt": "Translate 'how much does this cost' into Italian."}
+{"id": 342, "group": "para-22", "kind": "paraphrase", "prompt": "What can I do to sleep better?"}
+{"id": 343, "group": "capital-Poland", "kind": "near_miss", "prompt": "Which city is the capital of Poland?"}
+{"id": 344, "group": "single-11", "kind": "singleton", "prompt": "What is the square root of 1764?"}
+{"id": 345, "group": "para-26", "kind": "paraphrase", "prompt": "What's the fastest way to learn a foreign language?"}
+{"id": 346, "group": "capital-Argentina", "kind": "near_miss", "prompt": "Argentina's capital city is what?"}
+{"id": 347, "group": "para-30", "kind": "paraphrase", "prompt": "What is the Pythagorean theorem?"}
+{"id": 348, "group": "term-a linked list", "kind": "near_miss", "prompt": "Explain a linked list in simple terms."}
+{"id": 349, "group": "term-democracy", "kind": "near_miss", "prompt": "Explain democracy in simple terms."}
+{"id": 350, "group": "para-24", "kind": "paraphrase", "prompt": "How can I align text to the center in HTML?"}
+{"id": 351, "group": "capital-Australia", "kind": "near_miss", "prompt": "Which city is the capital of Australia?"}
+{"id": 352, "group": "para-12", "kind": "paraphrase", "prompt": "How can I find out if a key is present in a Python dictionary?"}
+{"id": 353, "group": "para-25", "kind": "paraphrase", "prompt": "Explain HTTP versus HTTPS."}
+{"id": 354, "group": "capital-Greece", "kind": "near_miss", "prompt": "Which city is the capital of Greece?"}
+{"id": 355, "group": "para-09", "kind": "paraphrase", "prompt": "Can you explain what a REST API is?"}
+{"id": 356, "group": "capital-Norway", "kind": "repeat", "prompt": "What is the capital of Norway?"}
+{"id": 357, "group": "para-32", "kind": "paraphrase", "prompt": "Can you tell me what a database index is and why it helps?"}
+{"id": 358, "group": "term-compound interest", "kind": "near_miss", "prompt": "Can you give me a short definition of compound interest?"}
+{"id": 359, "group": "single-19", "kind": "singleton", "prompt": "Write a regular expression that matches a US ZIP code."}
+{"id": 360, "group": "capital-Ireland", "kind": "near_miss", "prompt": "Ireland's capital city is what?"}
+{"id": 361, "group": "tr-good morning-German", "kind": "near_miss", "prompt": "Translate 'good morning' into German."}
+{"id": 362, "group": "capital-Italy", "kind": "near_miss", "prompt": "What is the capital of Italy?"}
+{"id": 363, "group": "para-11", "kind": "paraphrase", "prompt": "What is Docker used for?"}
+{"id": 364, "group": "term-a cache", "kind": "near_miss", "prompt": "Explain a cache in simple terms."}
+{"id": 365, "group": "para-28", "kind": "paraphrase", "prompt": "What is a binary search?"}
+{"id": 366, "group": "para-04", "kind": "paraphrase", "prompt": "How can I start a new branch in a git repository?"}
+{"id": 367, "group": "para-36", "kind": "paraphrase", "prompt": "Tell me the speed of light."}
+{"id": 368, "group": "para-06", "kind": "paraphrase", "prompt": "How do I center a div in CSS?"}
+{"id": 369, "group": "para-27", "kind": "paraphrase", "prompt": "What's the way to dedupe a Python list?"}
+{"id": 370, "group": "capital-Australia", "kind": "near_miss", "prompt": "Australia's capital city is what?"}
+{"id": 371, "group": "para-10", "kind": "paraphrase", "prompt": "How do I sort a dictionary by value in Python?"}
+{"id": 372, "group": "tr-how much does this cost-Spanish", "kind": "near_miss", "prompt": "How do you say 'how much does this cost' in Spanish?"}
+{"id": 373, "group": "capital-Peru", "kind": "near_miss", "prompt": "What is the capital of Peru?"}
+{"id": 374, "group": "capital-Spain", "kind": "near_miss", "prompt": "What is the capital of Spain?"}
+{"id": 375, "group": "temp-90", "kind": "near_miss", "prompt": "Convert 90 degrees Celsius to Fahrenheit."}
+{"id": 376, "group": "para-34", "kind": "paraphrase", "prompt": "Explain recursion in programming."}
+{"id": 377, "group": "term-compound interest", "kind": "near_miss", "prompt": "What is compound interest?"}
+{"id": 378, "group": "para-20", "kind": "paraphrase", "prompt": "What is inflation?"}
+{"id": 379, "group": "para-13", "kind": "paraphrase", "prompt": "Explain threads versus processes."}
+{"id": 380, "group": "capital-China", "kind": "near_miss", "prompt": "Which city is the capital of China?"}
+{"id": 381, "group": "para-24", "kind": "paraphrase", "prompt": "HTML center text"}
+{"id": 382, "group": "term-a volcano", "kind": "near_miss", "prompt": "Explain a volcano in simple terms."}
+{"id": 383, "group": "para-32", "kind": "paraphrase", "prompt": "What does an index do in a database?"}
+{"id": 384, "group": "tr-where is the station-German", "kind": "near_miss", "prompt": "How do you say 'where is the station' in German?"}
+{"id": 385, "group": "capital-Egypt", "kind": "near_miss", "prompt": "What is the capital of Egypt?"}
+{"id": 386, "group": "term-an API", "kind": "near_miss", "prompt": "Can you give me a short definition of an API?"}
+{"id": 387, "group": "para-13", "kind": "paraphrase", "prompt": "What is the difference between a process and a thread?"}
+{"id": 388, "group": "single-00", "kind": "repeat", "prompt": "Write a haiku about autumn rain."}
+{"id": 389, "group": "tr-good morning-Japanese", "kind": "near_miss", "prompt": "How do you say 'good morning' in Japanese?"}
+{"id": 390, "group": "para-15", "kind": "paraphrase", "prompt": "Why is regular exercise good for you?"}
+{"id": 391, "group": "capital-Thailand", "kind": "near_miss", "prompt": "Thailand's capital city is what?"}
+{"id": 392, "group": "single-59", "kind": "singleton", "prompt": "Give me a packing list for a three-day hiking trip."}
+{"id": 393, "group": "para-23", "kind": "paraphrase", "prompt": "What does machine learning mean?"}
+{"id": 394, "group": "para-15", "kind": "paraphrase", "prompt": "List the benefits of working out regularly."}
+{"id": 395, "group": "para-35", "kind": "paraphrase", "prompt": "How do I convert a string to an integer in Python?"}
+{"id": 396, "group": "para-37", "kind": "paraphrase", "prompt": "How can I stop my houseplants from dying?"}
+{"id": 397, "group": "capital-Thailand", "kind": "near_miss", "prompt": "Which city is the capital of Thailand?"}
+{"id": 398, "group": "term-a firewall", "kind": "near_miss", "prompt": "Explain a firewall in simple terms."}
+{"id": 399, "group": "tr-how much does this cost-French", "kind": "repeat", "prompt": "How do you say 'how much does this cost' in French?"}
+{"id": 400, "group": "single-57", "kind": "singleton", "prompt": "How do I calculate the area of a circle?"}
+{"id": 401, "group": "para-21", "kind": "paraphrase", "prompt": "How should I structure a cover letter for a job application?"}
+{"id": 402, "group": "term-a black hole", "kind": "near_miss", "prompt": "Explain a black hole in simple terms."}
+{"id": 403, "group": "capital-Hungary", "kind": "near_miss", "prompt": "Hungary's capital city is what?"}
+{"id": 404, "group": "capital-Poland", "kind": "repeat", "prompt": "Which city is the capital of Poland?"}
+{"id": 405, "group": "single-09", "kind": "singleton", "prompt": "What is the boiling point of water at the top of Mount Everest?"}
+{"id": 406, "group": "capital-Morocco", "kind": "near_miss", "prompt": "What is the capital of Morocco?"}
+{"id": 407, "group": "capital-Austria", "kind": "near_miss", "prompt": "Which city is the capital of Austria?"}
+{"id": 408, "group": "single-49", "kind": "singleton", "prompt": "Write a JavaScript function that debounces another function."}
+{"id": 409, "group": "capital-China", "kind": "near_miss", "prompt": "What is the capital of China?"}
+{"id": 410, "group": "term-a hash table", "kind": "near_miss", "prompt": "Explain a hash table in simple terms."}
+{"id": 411, "group": "capital-India", "kind": "near_miss", "prompt": "India's capital city is what?"}
+{"id": 412, "group": "capital-Kenya", "kind": "near_miss", "prompt": "Which city is the capital of Kenya?"}
+{"id": 413, "group": "term-a bond", "kind": "near_miss", "prompt": "What is a bond?"}
+{"id": 414, "group": "para-05", "kind": "paraphrase", "prompt": "Explain SQL JOIN."}
+{"id": 415, "group": "single-31", "kind": "singleton", "prompt": "How does a refrigerator keep food cold?"}
+{"id": 416, "group": "single-43", "kind": "singleton", "prompt": "Which planet has the most moons?"}
+{"id": 417, "group": "para-38", "kind": "paraphrase", "prompt": "Can you explain what a mortgage is?"}
+{"id": 418, "group": "para-19", "kind": "paraphrase", "prompt": "What is the reason the sky appears blue during the day?"}
+{"id": 419, "group": "para-34", "kind": "paraphrase", "prompt": "What does it mean when a function is recursive?"}
+{"id": 420, "group": "para-22", "kind": "paraphrase", "prompt": "Tips for getting better sleep"}
+{"id": 421, "group": "tr-good morning-French", "kind": "near_miss", "prompt": "Translate 'good morning' into French."}
+{"id": 422, "group": "single-26", "kind": "repeat", "prompt": "How do vaccines train the immune system?"}
+{"id": 423, "group": "term-a republic", "kind": "near_miss", "prompt": "What is a republic?"}
+{"id": 424, "group": "para-35", "kind": "paraphrase", "prompt": "What's the way to turn a string into an int in Python?"}
+{"id": 425, "group": "capital-Poland", "kind": "near_miss", "prompt": "What is the capital of Poland?"}
+{"id": 426, "group": "para-05", "kind": "paraphrase", "prompt": "What does the SQL JOIN clause do?"}
+{"id": 427, "group": "tr-how much does this cost-German", "kind": "near_miss", "prompt": "Translate 'how much does this cost' into German."}
+{"id": 428, "group": "capital-France", "kind": "near_miss", "prompt": "What is the capital of France?"}
+{"id": 429, "group": "single-47", "kind": "singleton", "prompt": "Explain Big O notation with an example."}
+{"id": 430, "group": "para-18", "kind": "paraphrase", "prompt": "How does photosynthesis work?"}
+{"id": 431, "group": "single-15", "kind": "repeat", "prompt": "Draft a polite email declining a meeting invitation."}
+{"id": 432, "group": "tr-how much does this cost-German", "kind": "near_miss", "prompt": "How do you say 'how much does this cost' in German?"}
+{"id": 433, "group": "capital-Nigeria", "kind": "repeat", "prompt": "Nigeria's capital city is what?"}
+{"id": 434, "group": "para-14", "kind": "paraphrase", "prompt": "How do I make a good cup of coffee at home?"}
+{"id": 435, "group": "temp-120", "kind": "near_miss", "prompt": "Convert 120 degrees Celsius to Fahrenheit."}
+{"id": 436, "group": "single-50", "kind": "repeat", "prompt": "What are the symptoms of dehydration?"}
+{"id": 437, "group": "single-36", "kind": "singleton", "prompt": "Who wrote Pride and Prejudice?"}
+{"id": 438, "group": "para-03", "kind": "paraphrase", "prompt": "What's the command to undo my most recent commit in git?"}
+{"id": 439, "group": "tr-where is the station-Italian", "kind": "near_miss", "prompt": "Translate 'where is the station' into Italian."}
+{"id": 440, "group": "para-27", "kind": "paraphrase", "prompt": "Python remove duplicate items from list"}
+{"id": 441, "group": "term-an index fund", "kind": "near_miss", "prompt": "What is an index fund?"}
+{"id": 442, "group": "para-09", "kind": "paraphrase", "prompt": "Explain REST APIs to me."}
+{"id": 443, "group": "para-20", "kind": "paraphrase", "prompt": "What does inflation mean?"}
+{"id": 444, "group": "term-a hash table", "kind": "near_miss", "prompt": "Can you give me a short definition of a hash table?"}
+{"id": 445, "group": "term-a recession", "kind": "near_miss", "prompt": "What is a recession?"}
+{"id": 446, "group": "para-09", "kind": "paraphrase", "prompt": "What does it mean for an API to be RESTful?"}
+{"id": 447, "group": "para-06", "kind": "paraphrase", "prompt": "How can I put a div in the exact middle of the page using CSS?"}
+{"id": 448, "group": "para-21", "kind": "paraphrase", "prompt": "What's the best way to write a cover letter?"}
+{"id": 449, "group": "capital-Egypt", "kind": "near_miss", "prompt": "Egypt's capital city is what?"}
+{"id": 450, "group": "term-democracy", "kind": "near_miss", "prompt": "What is democracy?"}
+{"id": 451, "group": "capital-Hungary", "kind": "near_miss", "prompt": "Which city is the capital of Hungary?"}
+{"id": 452, "group": "term-a palindrome", "kind": "near_miss", "prompt": "What is a palindrome?"}
+{"id": 453, "group": "para-18", "kind": "paraphrase", "prompt": "Explain photosynthesis."}
+{"id": 454, "group": "capital-Portugal", "kind": "near_miss", "prompt": "Which city is the capital of Portugal?"}
+{"id": 455, "group": "para-00", "kind": "paraphrase", "prompt": "Python: reverse a string, how?"}
+{"id": 456, "group": "para-09", "kind": "paraphrase", "prompt": "What is a REST API?"}
+{"id": 457, "group": "term-a cache", "kind": "near_miss", "prompt": "Can you give me a short definition of a cache?"}
+{"id": 458, "group": "para-02", "kind": "paraphrase", "prompt": "Python lists vs tuples: what's different?"}
+{"id": 459, "group": "term-a republic", "kind": "near_miss", "prompt": "Explain a republic in simple terms."}
+{"id": 460, "group": "term-a VPN", "kind": "near_miss", "prompt": "Explain a VPN in simple terms."}
+{"id": 461, "group": "capital-Chile", "kind": "near_miss", "prompt": "Chile's capital city is what?"}
+{"id": 462, "group": "para-25", "kind": "paraphrase", "prompt": "How does HTTPS differ from HTTP?"}
+{"id": 463, "group": "term-an earthquake", "kind": "near_miss", "prompt": "Can you give me a short definition of an earthquake?"}
+{"id": 464, "group": "single-20", "kind": "singleton", "prompt": "What is the difference between affect and effect?"}
+{"id": 465, "group": "para-34", "kind": "paraphrase", "prompt": "What is recursion?"}
+{"id": 466, "group": "tr-where is the station-Spanish", "kind": "repeat", "prompt": "Translate 'where is the station' into Spanish."}
+{"id": 467, "group": "single-42", "kind": "singleton", "prompt": "Describe the water cycle."}
+{"id": 468, "group": "tr-how much does this cost-Japanese", "kind": "near_miss", "prompt": "Translate 'how much does this cost' into Japanese."}
+{"id": 469, "group": "term-an API", "kind": "near_miss", "prompt": "What is an API?"}
+{"id": 470, "group": "temp-80", "kind": "repeat", "prompt": "What is 80°C in Fahrenheit?"}
+{"id": 471, "group": "capital-Brazil", "kind": "repeat", "prompt": "What is the capital of Brazil?"}
+{"id": 472, "group": "para-38", "kind": "paraphrase", "prompt": "Explain mortgages to me."}
+{"id": 473, "group": "term-a tsunami", "kind": "near_miss", "prompt": "What is a tsunami?"}
+{"id": 474, "group": "para-08", "kind": "paraphrase", "prompt": "How do I install a package with pip?"}
+{"id": 475, "group": "term-a deadlock", "kind": "near_miss", "prompt": "Can you give me a short definition of a deadlock?"}
+{"id": 476, "group": "tr-where is the station-Italian", "kind": "near_miss", "prompt": "How do you say 'where is the station' in Italian?"}
+{"id": 477, "group": "para-34", "kind": "paraphrase", "prompt": "Can you explain what recursion means?"}
+{"id": 478, "group": "para-05", "kind": "paraphrase", "prompt": "Can you explain what joins do in SQL queries?"}
+{"id": 479, "group": "term-an ETF", "kind": "near_miss", "prompt": "Can you give me a short definition of an ETF?"}
+{"id": 480, "group": "term-a load balancer", "kind": "near_miss", "prompt": "Can you give me a short definition of a load balancer?"}
+{"id": 481, "group": "single-50", "kind": "repeat", "prompt": "What are the symptoms of dehydration?"}
+{"id": 482, "group": "para-11", "kind": "paraphrase", "prompt": "Why do people use Docker?"}
+{"id": 483, "group": "term-capitalism", "kind": "near_miss", "prompt": "What is capitalism?"}
+{"id": 484, "group": "term-a neutron star", "kind": "near_miss", "prompt": "Explain a neutron star in simple terms."}
+{"id": 485, "group": "para-08", "kind": "paraphrase", "prompt": "How can I add a Python package to my environment with pip?"}
+{"id": 486, "group": "capital-Austria", "kind": "near_miss", "prompt": "Austria's capital city is what?"}
+{"id": 487, "group": "term-a microservice", "kind": "near_miss", "prompt": "Explain a microservice in simple terms."}
+{"id": 488, "group": "term-a republic", "kind": "near_miss", "prompt": "Can you give me a short definition of a republic?"}
+{"id": 489, "group": "para-08", "kind": "paraphrase", "prompt": "What is the command to install a Python package using pip?"}
+{"id": 490, "group": "term-socialism", "kind": "repeat", "prompt": "What is socialism?"}
+{"id": 491, "group": "para-31", "kind": "paraphrase", "prompt": "How can I reduce what I pay for groceries?"}
+{"id": 492, "group": "single-14", "kind": "singleton", "prompt": "What year did the Berlin Wall fall?"}
+{"id": 493, "group": "single-39", "kind": "repeat", "prompt": "How do bees make honey?"}
+{"id": 494, "group": "term-a compiler", "kind": "near_miss", "prompt": "What is a compiler?"}
+{"id": 495, "group": "term-a linked list", "kind": "near_miss", "prompt": "Can you give me a short definition of a linked list?"}
+{"id": 496, "group": "tr-good morning-Spanish", "kind": "repeat", "prompt": "Translate 'good morning' into Spanish."}
+{"id": 497, "group": "para-01", "kind": "paraphrase", "prompt": "Show me how to loop through each line of a text file using Python."}
+{"id": 498, "group": "tr-how much does this cost-Italian", "kind": "near_miss", "prompt": "How do you say 'how much does this cost' in Italian?"}
+{"id": 499, "group": "para-14", "kind": "paraphrase", "prompt": "Tips for brewing great coffee at home"}
+{"id": 500, "group": "term-a palindrome", "kind": "near_miss", "prompt": "Can you give me a short definition of a palindrome?"}
+{"id": 501, "group": "para-23", "kind": "paraphrase", "prompt": "Explain machine learning."}
+{"id": 502, "group": "term-a load balancer", "kind": "repeat", "prompt": "Explain a load balancer in simple terms."}
+{"id": 503, "group": "single-54", "kind": "singleton", "prompt": "Explain the difference between a virus and a bacterium in one paragraph."}
+{"id": 504, "group": "para-19", "kind": "paraphrase", "prompt": "Why is the sky blue?"}
+{"id": 505, "group": "capital-Austria", "kind": "near_miss", "prompt": "What is the capital of Austria?"}
+{"id": 506, "group": "term-a virus", "kind": "near_miss", "prompt": "What is a virus?"}
+{"id": 507, "group": "term-an API", "kind": "near_miss", "prompt": "Explain an API in simple terms."}
+{"id": 508, "group": "term-a bacterium", "kind": "near_miss", "prompt": "Explain a bacterium in simple terms."}
+{"id": 509, "group": "single-18", "kind": "repeat", "prompt": "Give me a 20 minute bodyweight workout."}
+{"id": 510, "group": "term-a tsunami", "kind": "near_miss", "prompt": "Explain a tsunami in simple terms."}
+{"id": 511, "group": "capital-India", "kind": "near_miss", "prompt": "What is the capital of India?"}
+{"id": 512, "group": "single-40", "kind": "singleton", "prompt": "What does GDP measure?"}
+{"id": 513, "group": "tr-good morning-Italian", "kind": "near_miss", "prompt": "Translate 'good morning' into Italian."}
+{"id": 514, "group": "para-03", "kind": "paraphrase", "prompt": "I made a git commit by mistake, how do I take it back?"}
+{"id": 515, "group": "para-02", "kind": "paraphrase", "prompt": "What is the difference between a list and a tuple in Python?"}
+{"id": 516, "group": "para-30", "kind": "paraphrase", "prompt": "Explain the Pythagorean theorem."}
+{"id": 517, "group": "capital-Brazil", "kind": "near_miss", "prompt": "Brazil's capital city is what?"}
+{"id": 518, "group": "para-32", "kind": "repeat", "prompt": "Can you tell me what a database index is and why it helps?"}
+{"id": 519, "group": "temp-100", "kind": "near_miss", "prompt": "Convert 100 degrees Celsius to Fahrenheit."}
+{"id": 520, "group": "para-12", "kind": "paraphrase", "prompt": "Python check key in dict"}
+{"id": 521, "group": "single-07", "kind": "repeat", "prompt": "How many ounces are in a pound?"}
+{"id": 522, "group": "para-10", "kind": "paraphrase", "prompt": "Python sort dict by values"}
+{"id": 523, "group": "term-a sonnet", "kind": "near_miss", "prompt": "What is a sonnet?"}
+{"id": 524, "group": "term-a monarchy", "kind": "near_miss", "prompt": "Explain a monarchy in simple terms."}
+{"id": 525, "group": "para-04", "kind": "paraphrase", "prompt": "What is the git command for making a new branch?"}
+{"id": 526, "group": "term-compound interest", "kind": "near_miss", "prompt": "Explain compound interest in simple terms."}
+{"id": 527, "group": "tr-thank you-Italian", "kind": "near_miss", "prompt": "Translate 'thank you' into Italian."}
+{"id": 528, "group": "capital-Germany", "kind": "repeat", "prompt": "Germany's capital city is what?"}
+{"id": 529, "group": "single-37", "kind": "repeat", "prompt": "What is the difference between weather and climate?"}
+{"id": 530, "group": "single-44", "kind": "singleton", "prompt": "Write a thank-you note to a teacher."}
+{"id": 531, "group": "single-46", "kind": "singleton", "prompt": "How do I make cold brew coffee?"}
+{"id": 532, "group": "para-00", "kind": "repeat", "prompt": "What's the way to reverse a string in Python?"}
+{"id": 533, "group": "temp-25", "kind": "repeat", "prompt": "What is 25°C in Fahrenheit?"}
+{"id": 534, "group": "single-30", "kind": "singleton", "prompt": "What is the chemical formula of table salt?"}
+{"id": 535, "group": "para-11", "kind": "paraphrase", "prompt": "Explain what Docker is for."}
+{"id": 536, "group": "para-00", "kind": "paraphrase", "prompt": "Can you show me how to flip a string around in Python?"}
+{"id": 537, "group": "para-14", "kind": "paraphrase", "prompt": "How can I make tasty coffee in my own kitchen?"}
+{"id": 538, "group": "capital-Vietnam", "kind": "near_miss", "prompt": "What is the capital of Vietnam?"}
+{"id": 539, "group": "tr-good morning-French", "kind": "near_miss", "prompt": "How do you say 'good morning' in French?"}
+{"id": 540, "group": "single-58", "kind": "singleton", "prompt": "Why is the ocean salty?"}

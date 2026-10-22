@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     rate_limit_rpm: int = 60
     rate_limit_tokens_per_day: int = 0
 
+    # semantic cache (temperature-0, non-streaming requests only)
+    cache_enabled: bool = True
+    cache_similarity_threshold: float = 0.95
+    cache_ttl_s: int = 3600
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -8,6 +8,7 @@ from fastapi.responses import StreamingResponse
 
 from app.accounting.pricing import cost_usd
 from app.auth.deps import require_api_key
+from app.cache.semantic import cacheable
 from app.errors import GatewayError, error_body
 from app.providers.base import ChatChunk, ChatRequest, ChatResponse, ProviderError
 from app.ratelimit.deps import enforce_rate_limit, record_token_usage
@@ -97,8 +98,41 @@ async def chat_completions(req: ChatRequest, request: Request, response: Respons
             },
         )
 
+    cache = request.app.state.cache
+    lookup = None
+    if cache is not None and cacheable(req):
+        try:
+            lookup = await cache.lookup(req.model, req)
+        except Exception:  # a broken cache must never break requests
+            log.exception("cache lookup failed; continuing without cache")
+        else:
+            response.headers["x-gateway-cache"] = "hit" if lookup.hit else "miss"
+            if lookup.hit:
+                hit = lookup.hit
+                response.headers["x-gateway-provider"] = hit.provider
+                # No provider call, so no tokens or spend: nothing added to the daily budget.
+                log_fields.update(
+                    provider=hit.provider,
+                    model=hit.model,
+                    cost_usd=0.0,
+                    cache_hit=True,
+                )
+                return hit.response
+
     with _translate_errors(req.model):
         result = await gateway_router.chat(req, chain)
+    if lookup is not None:
+        try:
+            await cache.store(
+                req.model,
+                req,
+                lookup.vector,
+                result.response,
+                result.target.provider,
+                result.target.model,
+            )
+        except Exception:
+            log.exception("cache store failed")
     response.headers["x-gateway-provider"] = result.target.provider
     usage = result.response.usage
     log_fields.update(

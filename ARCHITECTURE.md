@@ -2,7 +2,7 @@
 
 Living document: describes the code **as it exists now**. `PLAN.md` says what is *planned*; `DEVLOG.md` says what *happened when*. Updated with every feature (see the last section).
 
-_Last updated: 2026-10-20, after feature 3.4 (cost accounting + usage API)._
+_Last updated: 2026-10-20, after feature 4.1 (semantic cache write/read)._
 
 **How to read this doc:** sections 1–2 give the big picture and need no background. Section 3 explains the concepts the code relies on. Sections 4–6 follow a request through the system. Sections 7+ are reference material (files, config, tests) to look things up in.
 
@@ -37,7 +37,8 @@ What it does today:
 | Per-key rate limits: requests/minute and tokens/day (429 + `Retry-After`) | done |
 | Log every request (who, provider, tokens, cost, latency, status) without slowing it | done |
 | Notional cost per request and `GET /v1/usage` spend report | done |
-| Semantic cache, metrics, demo website | planned (`PLAN.md`) |
+| Semantic cache: a repeated or paraphrased temperature-0 prompt is answered from Redis without calling a provider | done (threshold untuned until 4.2) |
+| Metrics, demo website | planned (`PLAN.md`) |
 
 ---
 
@@ -55,6 +56,7 @@ app/
     health.py        GET /health
   auth/            API keys: generate, hash, store, check
   ratelimit/       per-key limits (Redis) and the dependency that enforces them
+  cache/           semantic cache: embed the prompt, find a similar stored answer in Redis
   requestlog/      one database row per request, written in the background
   accounting/      price table and cost calculation
   db/              database table definitions and connection helpers
@@ -137,6 +139,10 @@ Defaults: trip after 5 failures, retry after 30 s, 1 probe at a time. State is k
 **Request log.** One row per request in the `requests` table: who (key), what was asked (alias), who answered (provider, model), tokens, cost, latency, outcome. It is the source for billing-style reports (`/v1/usage`) and, later, the dashboard. Writing it must never slow down or break a request, so rows go into an in-memory queue and a background task saves them in batches.
 
 **Notional cost.** Both providers are used on free tiers, so nothing is billed. Cost is computed from the paid-tier list price per million tokens (`accounting/pricing.py`) to show what the traffic would cost.
+
+**Embedding and cosine similarity.** An embedding model turns text into a list of numbers (a vector, 384 of them for `all-MiniLM-L6-v2`) such that texts with similar meaning get vectors pointing in similar directions. The **cosine similarity** of two vectors is 1.0 when they point the same way and near 0 when unrelated. Our vectors are normalised to length 1, so cosine similarity is just a dot product.
+
+**Semantic cache.** Instead of matching prompts character by character, we embed the prompt and look for a stored prompt whose similarity is at least the **threshold** (default 0.95). "Capital of France?" can then reuse the answer to "What is the capital of France?". Too low a threshold returns answers to different questions (a *false hit*); too high misses real paraphrases (a *missed hit*); 4.2 measures this. Only `temperature == 0` non-streaming requests are cached: at temperature 0 the answer is meant to be deterministic, so reusing one is safe; at higher temperatures callers expect variety.
 
 **Admin token.** A single secret from the `ADMIN_TOKEN` env var, used only to create API keys. It is a different credential from API keys: one cannot be used in place of the other.
 
@@ -283,6 +289,29 @@ flowchart TD
 
 ---
 
+### Semantic cache
+
+Sits in `chat_completions` after the alias is resolved and before the router is called.
+
+```mermaid
+flowchart TD
+    R([Chat request]) --> E{"temperature == 0<br/>and not stream<br/>and cache enabled?"}
+    E -- no --> P["normal routing<br/>(no x-gateway-cache header)"]
+    E -- yes --> V["embed normalised prompt<br/>(worker thread)"]
+    V --> S["scan Redis sc:&lt;alias&gt;:*<br/>skip entries with other top_p / max_tokens<br/>best cosine similarity"]
+    S -- ">= threshold" --> H["HIT: return stored response<br/>x-gateway-cache: hit<br/>logged cache_hit=true, 0 tokens, $0"]
+    S -- "< threshold" --> M["MISS: x-gateway-cache: miss"] --> P2["router calls provider"]
+    P2 --> W["store embedding + response<br/>in Redis with TTL"]
+    V -. "any cache error" .-> F["log it, behave as not cached<br/>(fail open)"] --> P
+```
+
+- Redis entry: key `sc:<alias>:<random id>`, value JSON `{embedding, params, response, provider, model}`, expiry `CACHE_TTL_S` (Redis deletes it, no cleanup code).
+- Normalised prompt = every message as `role: content` with whitespace collapsed. The alias is part of the Redis key, so entries never cross aliases.
+- A hit returns the stored response unchanged (same `id`/`created` as the original) and reports the *original* provider in `x-gateway-provider`. Rate limiting still applies to hits (a hit is still a request) but a hit adds no tokens to the daily budget.
+- The embedding computed for the lookup is reused for the store after a miss, so a miss embeds once.
+
+---
+
 ### Request logging and usage
 
 ```mermaid
@@ -358,6 +387,10 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 - `models.py`: `Base`, `ApiKey` table, `RequestLog` table (`requests`).
 - `session.py`: `make_session_factory(url)`, `create_tables(engine)`.
 
+### `app/cache/`
+- `embedder.py`: `Embedder` interface (`embed(text)` → unit-length float32 numpy vector); `SentenceTransformerEmbedder` loads `all-MiniLM-L6-v2` on first use (not at import) and encodes in `asyncio.to_thread` so the event loop stays free.
+- `semantic.py`: `cacheable(req)` (temperature exactly 0, not streaming), `normalise(req)`, `SemanticCache` (`lookup(alias, req)` → `CacheLookup(hit, vector)`; `store(...)`), `CacheHit` (response, provider, model, similarity).
+
 ### `app/requestlog/`
 - `store.py`: `RequestEntry` (one row's data), `UsageRow`, `RequestLogStore` (interface: `init`, `add_many`, `usage`), `SqlRequestLogStore`, `InMemoryRequestLogStore` (tests; also has the same `usage` maths in Python).
 - `writer.py`: `AsyncRequestLogger` (`record` = non-blocking enqueue, lazily starts the worker task; `flush` waits for the queue to drain; `close` flushes and stops the worker).
@@ -400,6 +433,9 @@ Set via environment variables or a `.env` file (see `.env.example`).
 | `REDIS_URL` | local Redis | rate limiter |
 | `RATE_LIMIT_RPM` | 60 | requests per minute per API key |
 | `RATE_LIMIT_TOKENS_PER_DAY` | 0 (unlimited) | tokens per UTC day per API key |
+| `CACHE_ENABLED` | true | semantic cache on/off |
+| `CACHE_SIMILARITY_THRESHOLD` | 0.95 | minimum cosine similarity for a hit |
+| `CACHE_TTL_S` | 3600 | lifetime of a cache entry |
 | `ENVIRONMENT` | `dev` | not used yet |
 
 Model names change often. Defaults were verified 2026-10-16 (`fast` = Groq `openai/gpt-oss-20b`, `smart` = `gemini-3.5-flash`); if you see 404s, check the providers' `/models` endpoints.
@@ -408,7 +444,7 @@ Model names change often. Defaults were verified 2026-10-16 (`fast` = Groq `open
 
 ## 10. Tests
 
-Run inside the project's `.venv`: `pytest` and `ruff check .` (129 tests at last update). Provider HTTP calls are faked with `respx`; end-to-end tests use the official `openai` Python client against the in-process app.
+Run inside the project's `.venv`: `pytest` and `ruff check .` (138 tests at last update). Provider HTTP calls are faked with `respx`; end-to-end tests use the official `openai` Python client against the in-process app.
 
 | File | Covers |
 |---|---|
@@ -423,6 +459,7 @@ Run inside the project's `.venv`: `pytest` and `ruff check .` (129 tests at last
 | `test_ratelimit.py` | 429 + headers, per-key isolation, streaming, sliding window, parallel no-over-admission (50 HTTP / 200 direct), token budget and accounting, fail-open |
 | `test_requestlog.py` | a row for each outcome (200/400/404/429/502, streams, mid-stream failure), unauthenticated not logged, slow/broken database doesn't affect requests, full queue, batching, SQL round trip |
 | `test_usage.py` | cost maths, unknown-model cost, usage endpoint totals equal the sum of logged rows (sqlite), date range, key isolation, SQL vs in-memory agreement, validation |
+| `test_cache.py` | exact repeat = hit (provider called once), paraphrase above threshold = hit, different question = miss, threshold decides, only temp-0 non-stream cached, no crossing aliases/params, TTL set, hit logged with `cache_hit` and no spend, broken cache fails open. Uses a fake embedder with hand-placed vectors, not the real model |
 | `conftest.py` | every app built without explicit stores gets an in-memory key store accepting `test-key`, an in-memory request log, and a `fakeredis`-backed limiter (runs the real Lua script) |
 
 ---
@@ -438,6 +475,7 @@ Run inside the project's `.venv`: `pytest` and `ruff check .` (129 tests at last
 - No metrics yet (5.1). Rate limits are global defaults, not configurable per key. The Lua script has only been run against `fakeredis`, not a real Redis server.
 - Tables come from `create_all` at startup; no Alembic migrations. No endpoints to list or revoke keys (`revoked_at` is honoured but only settable directly in the DB).
 - Each request does one DB lookup for the key (no cache); revisit in the profiling pass (5.3).
+- Semantic cache: the real MiniLM model has not been run yet (tests use a fake embedder); lookup scans every entry of the alias (O(n), fine for hundreds, not millions); entries are shared across API keys (one key can receive an answer first generated for another); a multi-turn conversation is embedded as one string (MiniLM truncates long input); the 0.95 threshold is a guess until the 4.2 benchmark; the first request after startup is slow while the model loads; the Docker image now pulls in PyTorch via `sentence-transformers` (large).
 - No same-provider retry; `Retry-After` on 429 is ignored.
 
 ---

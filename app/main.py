@@ -4,6 +4,8 @@ from fastapi import FastAPI
 
 from app.api import admin, chat, health, usage
 from app.auth.store import KeyStore, SqlKeyStore
+from app.cache.embedder import SentenceTransformerEmbedder
+from app.cache.semantic import SemanticCache
 from app.config import Settings, get_settings
 from app.db.session import make_session_factory
 from app.errors import install_error_handlers
@@ -32,6 +34,17 @@ def build_rate_limiter(settings: Settings) -> RateLimiter:
     )
 
 
+def build_semantic_cache(settings: Settings) -> SemanticCache | None:
+    if not settings.cache_enabled:
+        return None
+    return SemanticCache(
+        build_redis(settings.redis_url),
+        SentenceTransformerEmbedder(),
+        settings.cache_similarity_threshold,
+        settings.cache_ttl_s,
+    )
+
+
 def create_app(
     settings: Settings | None = None,
     providers: dict[str, Provider] | None = None,
@@ -39,8 +52,10 @@ def create_app(
     key_store: KeyStore | None = None,
     rate_limiter: RateLimiter | None = None,
     request_log_store: RequestLogStore | None = None,
+    cache: SemanticCache | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
+    cache = cache or build_semantic_cache(settings)
     key_store = key_store or build_key_store(settings)
     rate_limiter = rate_limiter or build_rate_limiter(settings)
     request_log_store = request_log_store or build_request_log_store(settings)
@@ -59,6 +74,7 @@ def create_app(
     app.state.rate_limiter = rate_limiter
     app.state.request_log_store = request_log_store
     app.state.request_logger = request_logger
+    app.state.cache = cache
     app.state.providers = providers if providers is not None else build_providers(settings)
     app.state.aliases = aliases if aliases is not None else parse_aliases(settings.model_aliases)
     app.state.router = FallbackRouter(

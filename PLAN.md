@@ -15,7 +15,7 @@
 ## Status
 
 - **Current phase:** 4
-- **Last completed feature:** 3.4 (phase 3 complete; next: 4.1)
+- **Last completed feature:** 4.1 (next: 4.2)
 - **Notes / decisions:** Local Python is 3.11, so `requires-python >=3.11`; Docker image uses 3.12. `docker compose up` verified (app+redis+postgres healthy, /health ok). Model names churn: verified live 2026-10-16 — fast=groq openai/gpt-oss-20b, smart=gemini-3.5-flash (llama-3.1-8b-instant and gemini-2.5-flash are gone; gemini-flash-latest was overloaded). Re-check via the providers' /models endpoints if 404s appear.
 
 ---
@@ -103,7 +103,7 @@ gateway/
 
 ## Phase 4 — Semantic cache
 
-- [ ] **4.1 Cache write/read.** Embed a normalised form of the prompt (messages + model alias), store the embedding + response + TTL in Redis, and on lookup return the best match above a similarity threshold (default 0.95, configurable). Only `temperature == 0`, non-streaming requests are cached. Hits are marked in the logs and the `x-gateway-cache: hit|miss` header.
+- [x] **4.1 Cache write/read.** Embed a normalised form of the prompt (messages + model alias), store the embedding + response + TTL in Redis, and on lookup return the best match above a similarity threshold (default 0.95, configurable). Only `temperature == 0`, non-streaming requests are cached. Hits are marked in the logs and the `x-gateway-cache: hit|miss` header.
   - *Done when:* tests cover an exact repeat (hit), a paraphrase above the threshold (hit), and a different question (miss).
 - [ ] **4.2 Cache benchmark.** `bench/replay_set.jsonl`: ~500 prompts including paraphrase groups, with labels marking which pairs *should* share an answer. `bench/cache_bench.py` replays it with the cache off/on at several thresholds and reports LLM calls avoided, false hits and missed hits.
   - *Done when:* results are written to `BENCHMARKS.md` with the chosen threshold and why.

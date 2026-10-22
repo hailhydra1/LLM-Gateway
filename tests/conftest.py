@@ -32,6 +32,12 @@ def _default_rate_limiter(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _default_no_cache(monkeypatch):
+    """No semantic cache unless a test passes one (the real embedder would download a model)."""
+    monkeypatch.setattr(app.main, "build_semantic_cache", lambda settings: None)
+
+
+@pytest.fixture(autouse=True)
 def _default_request_log_store(monkeypatch):
     """Request log rows go to memory (`app.state.request_log_store.rows`), not a database."""
     monkeypatch.setattr(

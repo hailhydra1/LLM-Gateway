@@ -2,7 +2,7 @@
 
 Living document: describes the code **as it exists now**. `PLAN.md` says what is *planned*; `DEVLOG.md` says what *happened when*. Updated with every feature (see the last section).
 
-_Last updated: 2026-10-27, after feature 5.3 (profiling pass)._
+_Last updated: 2026-10-27, after feature 6.2 (frontend playground)._
 
 **How to read this doc:** sections 1–2 give the big picture and need no background. Section 3 explains the concepts the code relies on. Sections 4–6 follow a request through the system. Sections 7+ are reference material (files, config, tests) to look things up in.
 
@@ -40,7 +40,8 @@ What it does today:
 | Semantic cache: a repeated or paraphrased temperature-0 prompt is answered from Redis without calling a provider | done (threshold 0.95 chosen from the 4.2 benchmark) |
 | Prometheus `/metrics`: requests, latency, fallbacks, cache hit ratio, breaker state | done |
 | Load test (`bench/locustfile.py`): ~600 RPS sustainable on one worker after the 5.3 fix, results in `BENCHMARKS.md` | done |
-| Demo website | planned (`PLAN.md`) |
+| Public demo API: keyless `POST /demo/chat` with daily limits and a per-session simulated outage | done (6.1) |
+| Playground website (`frontend/`): prompts, response details, outage switch, guided tour, cold-start banner | done (6.2); dashboard page planned (6.3) |
 
 ---
 
@@ -58,14 +59,17 @@ app/
     usage.py         GET /v1/usage
     health.py        GET /health
     metrics.py       GET /metrics
+    demo.py          /demo/chat, /demo/outage, /demo/examples (public playground, no key)
   auth/            API keys: generate, hash, store, check
   ratelimit/       per-key limits (Redis) and the dependency that enforces them
   cache/           semantic cache: embed the prompt, find a similar stored answer in Redis
+  demo/            public-demo state: daily quotas + per-session outage flag (Redis), saved example answers
   requestlog/      one database row per request, written in the background
   accounting/      price table and cost calculation
   db/              database table definitions and connection helpers
   routing/         the "brain": which provider to call, fallback, circuit breaker
   providers/       one adapter per AI provider (Groq, Gemini, Mock)
+frontend/          React + Vite + TypeScript playground (talks to `/demo/*` only)
 bench/             benchmark scripts (`build_replay_set.py`, `cache_bench.py`, `replay_set.jsonl`, `locustfile.py`, `run_load.py`); results in `BENCHMARKS.md`
 tests/             automated tests
 Dockerfile, docker-compose.yml   run app + Redis + Postgres together
@@ -150,6 +154,8 @@ Defaults: trip after 5 failures, retry after 30 s, 1 probe at a time. State is k
 **Semantic cache.** Instead of matching prompts character by character, we embed the prompt and look for a stored prompt whose similarity is at least the **threshold** (default 0.95). "Capital of France?" can then reuse the answer to "What is the capital of France?". Too low a threshold returns answers to different questions (a *false hit*); too high misses real paraphrases (a *missed hit*); 4.2 measures this. Only `temperature == 0` non-streaming requests are cached: at temperature 0 the answer is meant to be deterministic, so reusing one is safe; at higher temperatures callers expect variety.
 
 **Metrics (Prometheus).** Numbers the server keeps about itself (counters that only go up, histograms of durations, gauges that go up and down) and shows as plain text at `/metrics`. A monitoring server (Prometheus) fetches that page every few seconds and stores the history, so you can graph rates ("requests per second") and alert. The gateway only counts; it doesn't store history. A **histogram** keeps counts per latency bucket (`le="0.5"` = requests that took up to 0.5 s) so percentiles can be computed later. A **label** (e.g. `provider="groq"`) splits one metric into separate series.
+
+**Simulated outage (demo).** A visitor can pretend the primary provider is down to watch failover happen. The flag is stored per *session id* (a random string the browser makes up and sends; there are no accounts) in Redis and expires after `DEMO_OUTAGE_TTL_S`. It must never affect anyone else, so it is not applied by switching off the real provider or tripping the real circuit breaker: that one request is run through a throwaway router in which the first provider is a fake that always fails (see section 6, "Public demo").
 
 **Admin token.** A single secret from the `ADMIN_TOKEN` env var, used only to create API keys. It is a different credential from API keys: one cannot be used in place of the other.
 
@@ -353,8 +359,70 @@ flowchart LR
 | `gateway_cache_lookups_total` | counter | `result=hit\|miss` | each cache lookup (not counted for ineligible requests or failed lookups) |
 | `gateway_cache_hit_ratio` | gauge | | computed at scrape: hits / lookups since start; absent before the first lookup |
 | `gateway_circuit_breaker_state` | gauge | `provider`, `state` | read from the breaker at scrape time; 1 for the current state, 0 for the others |
+| `gateway_demo_requests_total` | counter | `outcome` = live, cache, example or none | each `/demo/chat`: a provider answered / the cache answered / a saved example was served / nothing to show |
 
 Requests and latency are recorded in `RequestLogMiddleware` (it already sees the final status and last byte). Fallbacks come from a callback the router calls (`on_fallback`), so `routing/` doesn't import metrics. Prefer rates in queries, e.g. `rate(gateway_fallbacks_total[5m])`.
+
+---
+
+### Public demo
+
+`/demo/*` is for the playground website: no API key, so abuse is limited by quotas and every failure becomes a friendly answer instead of an error.
+
+```mermaid
+flowchart TD
+    R(["POST /demo/chat<br/>{prompt, session_id?}"]) --> Q{"Redis Lua script (atomic):<br/>this IP under its daily limit<br/>AND all visitors under the global cap?"}
+    Q -- "Redis error" --> D["degraded, reason=unavailable<br/>(no provider is called)"]
+    Q -- "IP over limit" --> D2["degraded, reason=ip"]
+    Q -- "global cap reached" --> D3["degraded, reason=global"]
+    Q -- "admitted (one try used)" --> O{"outage flag set for<br/>this session_id?"}
+    O --> C{"semantic cache hit?<br/>(temperature 0)"}
+    C -- yes --> H["answer from cache<br/>cache=hit, no tokens, $0"]
+    C -- no --> RT{"outage?"}
+    RT -- no --> R1["shared router<br/>(real breaker, real fallback)"]
+    RT -- yes --> R2["throwaway router:<br/>first provider = always-failing fake,<br/>fresh breaker"]
+    R1 --> A["answer + provider + tokens + cost<br/>failed_over_from if not the first provider"]
+    R2 --> A
+    R1 -. "all providers failed" .-> D4["degraded, reason=providers_down"]
+    R2 -. "no provider left" .-> D4
+    D --> E["saved example answer if the prompt is one of the examples<br/>otherwise answer=null + notice + example prompts<br/>always HTTP 200"]
+    D2 --> E
+    D3 --> E
+    D4 --> E
+```
+
+- **Quota.** Redis keys `demo:ip:<ip>:<YYYYMMDD>` and `demo:global:<YYYYMMDD>` (2-day TTL, UTC days). One Lua script checks both and increments both only if both are under their limits, so parallel requests can't overshoot and a request refused by the global cap doesn't use up the visitor's own tries. A request counts as soon as it is admitted, even if the providers then fail. Cache hits count too (they still cost embedding CPU). If Redis is unreachable the demo fails *closed* (examples only), unlike the API-key limiter which fails open: this endpoint has no key to blame, and the global cap is what protects the free provider quotas.
+- **Visitor IP.** The socket address, unless `DEMO_TRUSTED_PROXY_HOPS = N > 0`: then the Nth entry from the *right* of `X-Forwarded-For` (the part the trusted proxy added; anything further left is client-supplied).
+- **Outage.** `POST /demo/outage {session_id, enabled}` sets/clears `demo:outage:<session_id>` (TTL `DEMO_OUTAGE_TTL_S`, default 300 s). `/demo/chat` with that `session_id` builds a per-request `FallbackRouter` where the chain's first provider is replaced by a `MockProvider` with `down = True`, with its own fresh breaker. The real providers and the real breaker are never touched, and the fake's failures don't move `gateway_fallbacks_total`. A cache hit is still served during an outage (the cache sits before routing), so a *new* prompt is needed to see the failover.
+- **Request shape.** The prompt (max 500 chars) is sent as `temperature: 0`, `max_tokens: DEMO_MAX_TOKENS`, behind a fixed short-answer system message, to alias `DEMO_ALIAS`, so repeats and paraphrases share semantic-cache entries.
+- **Response.** `source` (`live` | `example` | `none`), `answer`, `provider`, `model`, `cache` (`hit` | `miss` | null), `latency_ms`, `prompt_tokens`, `completion_tokens`, `cost_usd`, `failed_over_from`, `outage`, `ip_limit`, `ip_remaining`; when degraded also `reason` (`ip` | `global` | `providers_down` | `unavailable`), `notice`, and `examples` (only when there is no saved answer).
+- **Not logged.** Demo calls bypass `RequestLogMiddleware` (it logs only `/v1/chat/completions`, and rows need an API key), so they are not in the `requests` table or `/v1/usage`. They do show up in `gateway_demo_requests_total` and the cache metrics.
+
+### Frontend (playground)
+
+A single-page React app in `frontend/`. It only uses the public demo endpoints, so it needs no key and holds no secrets.
+
+```mermaid
+flowchart TD
+    L(["Page loads"]) --> H["poll GET /health every 3 s<br/>(up to ~30 tries)"]
+    H -- "slower than 1.5 s" --> W["banner: Waking up the server…"]
+    H -- "answers" --> EX["GET /demo/examples -> chips"]
+    H -- "never answers" --> DN["banner: server isn't responding"]
+    EX --> U(["visitor sends a prompt / clicks a chip"])
+    U --> C["POST /demo/chat {prompt, session_id}"]
+    C --> P["response panel: answer, provider,<br/>failed-over-from, cache, latency, tokens, cost,<br/>calls left today"]
+    P --> T["checklist ticks: asked / saw cache hit / saw failover"]
+    S(["outage switch"]) --> O["POST /demo/outage {session_id, enabled}"]
+    O -. "server flag read on the next chat" .-> C
+```
+
+- **Session id.** A random id (`crypto.randomUUID`) in `localStorage`, sent with every chat and outage call. It is what ties the outage flag to this browser. If storage is blocked it lasts until the tab closes.
+- **Checklist.** Each step ticks when a *response* shows it (`cache == "hit"`; `outage && failed_over_from`), not when a button is clicked, so it can't claim something happened that didn't.
+- **Hints.** After a cache miss: a "send the same question again" link. After a hit while the outage is on: an explanation that the cache answered before any provider was asked.
+- **Outage switch.** Follows the server's answer (`enabled`), clears itself after `expires_in_s`, and is switched back off locally if a chat response says `outage: false`.
+- **Cold start.** The "waking up" banner appears only if `/health` is slower than 1.5 s, so a warm server shows no flash. Chat requests themselves time out after 60 s.
+- **Dev vs deployed.** In dev, Vite proxies `/demo` and `/health` to `GATEWAY_URL` (default `http://localhost:8000`), so no CORS is needed. A deployed build calls `VITE_API_BASE` directly, which will need CORS on the backend (feature 6.4).
+- **Files.** `src/api.ts` (fetch wrapper, types, `waitForServer`), `src/session.ts`, `src/format.ts`, `src/App.tsx` (state and flow), `src/components/` (`Steps`, `OutageToggle`, `ResponsePanel`), `src/styles.css` (light/dark via CSS variables).
 
 ---
 
@@ -378,6 +446,8 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 | Upstream 429 / 5xx / network (all targets) | 502 | `upstream_failure` |
 | Failure after streaming began | (200 already sent) in-band event | `upstream_timeout` / `upstream_failure` |
 
+`/demo/*` is the exception: it returns 200 with a `notice` for limits and provider failures (see section 6, "Public demo"); only a malformed body (empty or >500-char prompt, bad `session_id`) is a 400 in the usual envelope.
+
 ---
 
 ## 8. File and symbol reference
@@ -386,7 +456,8 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 - `build_key_store(settings)`: default `SqlKeyStore` on `database_url`, wrapped in `CachingKeyStore` unless `KEY_CACHE_TTL_S=0` (the DB engine connects lazily, so building it needs no running database). Tests replace this in `tests/conftest.py`.
 - `build_request_log_store(settings)`: default `SqlRequestLogStore` (its own engine on `database_url`). Replaced in tests.
 - `build_rate_limiter(settings)`: default `RedisRateLimiter` on `redis_url` (connects lazily). Tests replace it in `tests/conftest.py`.
-- `create_app(settings, providers, aliases, key_store, rate_limiter, request_log_store)`: builds the FastAPI app, stores shared objects on `app.state`, installs error handlers, mounts routers `health`, `chat`, `admin`. A lifespan hook calls `key_store.init()`. Parameters exist so tests can inject fakes. (httpx's `ASGITransport` doesn't run the lifespan hook, so tests with a SQL store call `init()` themselves.)
+- `build_demo_store(settings)`: `DemoStore` on `redis_url`. Replaced in tests.
+- `create_app(settings, providers, aliases, key_store, rate_limiter, request_log_store, cache, demo_store)`: builds the FastAPI app, stores shared objects on `app.state`, installs error handlers, mounts routers `health`, `metrics`, `chat`, `usage`, `admin`, `demo`. A lifespan hook calls `key_store.init()`. Parameters exist so tests can inject fakes. (httpx's `ASGITransport` doesn't run the lifespan hook, so tests with a SQL store call `init()` themselves.)
 - `app`: the module-level instance uvicorn runs.
 
 ### `app/config.py`
@@ -402,13 +473,18 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 - `usage.py`: `GET /v1/usage` (own key only; response models `UsageResponse`, `UsageDay`, `UsageTotals`).
 - `health.py`: `GET /health` → `{"status": "ok"}`.
 - `metrics.py`: `GET /metrics` (hidden from the OpenAPI schema).
+- `demo.py`: `demo_chat` (`POST /demo/chat`), `demo_outage` (`POST /demo/outage`), `examples` (`GET /demo/examples`); `_live` (cache lookup, routing, cache store), `_degraded` (the friendly fallback answer), `_outage_router` (per-request router with a down first provider), `client_ip` (X-Forwarded-For handling); models `DemoChatRequest/Response`, `OutageRequest/Response`.
 
 ### `app/metrics.py`
-`Metrics` (owns a `CollectorRegistry`; `observe_request(provider, status, seconds)`, `fallback(from, to)`, `cache_lookup(hit)`, `register_breaker(breaker, providers)`), plus two scrape-time collectors: `_BreakerCollector` (one-hot state per provider) and `_CacheRatioCollector`.
+`Metrics` (owns a `CollectorRegistry`; `observe_request(provider, status, seconds)`, `fallback(from, to)`, `cache_lookup(hit)`, `demo_request(outcome)`, `register_breaker(breaker, providers)`), plus two scrape-time collectors: `_BreakerCollector` (one-hot state per provider) and `_CacheRatioCollector`.
 
 ### `bench/` (load test)
 - `locustfile.py`: `ChatUser`, a Locust `FastHttpUser` sending one chat request per second (`constant_throughput(1)`, so N users = N RPS) with a random start offset so users don't fire in lockstep. Needs `GATEWAY_API_KEY`.
 - `run_load.py`: runs the locustfile headless once per RPS step, reads Locust's CSV, prints a Markdown table (achieved RPS, failures, p50/p95/p99 *added* latency = measured − upstream delay). Needs a running gateway with `MOCK_LATENCY_S=0.3`, cache off, high rate limit.
+
+### `app/demo/`
+- `store.py`: `DemoStore` (Redis): `acquire(ip)` -> `QuotaResult` (the Lua script above), `set_outage(session_id, enabled)`, `outage_active(session_id)`.
+- `examples.py`: `EXAMPLES` (prompt + saved answer), `find_example(prompt)` (match ignoring case, spacing, trailing `?.!`).
 
 ### `app/auth/`
 - `keys.py`: `generate_key()` (`gw-` + 256 random bits, URL-safe), `hash_key()` (SHA-256 hex).
@@ -470,6 +546,12 @@ Set via environment variables or a `.env` file (see `.env.example`).
 | `CACHE_SIMILARITY_THRESHOLD` | 0.95 | minimum cosine similarity for a hit |
 | `CACHE_TTL_S` | 3600 | lifetime of a cache entry |
 | `MOCK_LATENCY_S` | 0 | fixed delay of the built-in `mock` provider (load tests use 0.3) |
+| `DEMO_IP_DAILY_LIMIT` | 10 | live `/demo/chat` requests per IP per UTC day |
+| `DEMO_GLOBAL_DAILY_CAP` | 200 | live `/demo/chat` requests across all visitors per UTC day |
+| `DEMO_ALIAS` | `fast` | model alias the demo uses (`mock` works without provider keys) |
+| `DEMO_MAX_TOKENS` | 1024 | `max_tokens` sent for demo prompts |
+| `DEMO_OUTAGE_TTL_S` | 300 | a simulated outage switches itself off after this long |
+| `DEMO_TRUSTED_PROXY_HOPS` | 0 | proxies in front of the app; N > 0 reads the visitor IP from the Nth-from-right `X-Forwarded-For` entry |
 | `ENVIRONMENT` | `dev` | not used yet |
 
 Model names change often. Defaults were verified 2026-10-16 (`fast` = Groq `openai/gpt-oss-20b`, `smart` = `gemini-3.5-flash`); if you see 404s, check the providers' `/models` endpoints.
@@ -478,7 +560,7 @@ Model names change often. Defaults were verified 2026-10-16 (`fast` = Groq `open
 
 ## 10. Tests
 
-Run inside the project's `.venv`: `pytest` and `ruff check .` (151 tests at last update). Provider HTTP calls are faked with `respx`; end-to-end tests use the official `openai` Python client against the in-process app.
+Run inside the project's `.venv`: `pytest` and `ruff check .` (176 tests at last update); frontend: `cd frontend && npm test` (16 vitest tests) and `npm run build` (type-check + bundle). Provider HTTP calls are faked with `respx`; end-to-end tests use the official `openai` Python client against the in-process app.
 
 | File | Covers |
 |---|---|
@@ -496,7 +578,9 @@ Run inside the project's `.venv`: `pytest` and `ruff check .` (151 tests at last
 | `test_usage.py` | cost maths, unknown-model cost, usage endpoint totals equal the sum of logged rows (sqlite), date range, key isolation, SQL vs in-memory agreement, validation |
 | `test_cache.py` | exact repeat = hit (provider called once), paraphrase above threshold = hit, different question = miss, threshold decides, only temp-0 non-stream cached, no crossing aliases/params, TTL set, hit logged with `cache_hit` and no spend, broken cache fails open. Uses a fake embedder with hand-placed vectors, not the real model |
 | `test_metrics.py` | request count/latency by provider+status, unauthenticated counted, fallback counter, breaker state moves closed→open, cache hit/miss/ratio, ratio absent before any lookup, apps don't share registries |
-| `conftest.py` | every app built without explicit stores gets an in-memory key store accepting `test-key`, an in-memory request log, and a `fakeredis`-backed limiter (runs the real Lua script) |
+| `test_cache.py` also covers the startup warm-up: the embedder is called once in the background when the app starts, and a failing warm-up doesn't stop startup |
+| `test_demo.py` | live answer details, cache hit/paraphrase without provider calls, per-IP limit -> saved example, no-example prompt -> notice + examples, global cap across IPs, global refusal keeps the visitor's allowance, parallel acquires never exceed limits (Lua), counter TTL, `X-Forwarded-For` ignored / right-most trusted, Redis down -> examples without provider calls, all providers down -> friendly 200, malformed bodies -> 400, outage affects only its session and never touches the real provider or breaker, outage TTL / switch-off / no fallback target / cache hit still served / broken store, examples endpoint, demo metric |
+| `conftest.py` | every app built without explicit stores gets an in-memory key store accepting `test-key`, an in-memory request log, a `fakeredis`-backed limiter (runs the real Lua script), and a `fakeredis`-backed demo store |
 
 ---
 
@@ -511,9 +595,12 @@ Run inside the project's `.venv`: `pytest` and `ruff check .` (151 tests at last
 - `/metrics` is unauthenticated (restrict it before a public deploy); metrics are per process and reset on restart. Rate limits are global defaults, not configurable per key. The Lua script has only been run against `fakeredis`, not a real Redis server.
 - Tables come from `create_all` at startup; no Alembic migrations. No endpoints to list or revoke keys (`revoked_at` is honoured but only settable directly in the DB).
 - API keys are cached in memory for `KEY_CACHE_TTL_S`: a revoked key keeps working for up to that long (per process; there is no revoke endpoint yet). Unknown keys are not cached, so a flood of bad keys reaches the database.
-- Semantic cache: tests use a fake embedder, but `bench/cache_bench.py` runs the real MiniLM model; lookup scans every entry of the alias (O(n), fine for hundreds, not millions); entries are shared across API keys (one key can receive an answer first generated for another); a multi-turn conversation is embedded as one string (MiniLM truncates long input); 0.95 was picked from the 4.2 benchmark on a hand-made prompt set, not real traffic (it saves only ~17% of calls there; many paraphrases score 0.80-0.93); the first request after startup is slow while the model loads; the Docker image now pulls in PyTorch via `sentence-transformers` (large).
+- Semantic cache: tests use a fake embedder, but `bench/cache_bench.py` runs the real MiniLM model; lookup scans every entry of the alias (O(n), fine for hundreds, not millions); entries are shared across API keys (one key can receive an answer first generated for another); a multi-turn conversation is embedded as one string (MiniLM truncates long input); 0.95 was picked from the 4.2 benchmark on a hand-made prompt set, not real traffic (it saves only ~17% of calls there; many paraphrases score 0.80-0.93); the model is now loaded by a background task at startup, but a request arriving in the first seconds still waits for it (it took ~14 s on the dev laptop); the Docker image now pulls in PyTorch via `sentence-transformers` (large).
 - Load test: 5.3 found the per-request key lookup in Postgres (85 ms mean at 200 RPS) was the main delay; caching it raised sustainable load from ~400 to ~600 RPS. Added latency at low RPS is still ~20 ms, with the two Redis calls per request (rate-limit check, token recording) as the next suspects. Load numbers come from one laptop with all components sharing the CPU.
+- Gemini's `completion_tokens` excludes its hidden thinking tokens although `total_tokens` includes them (e.g. 7 completion vs 245 thought tokens), so notional cost for Gemini is under-counted. `max_tokens` also applies to thinking + answer together: a small cap truncates Gemini answers (why `DEMO_MAX_TOKENS` is 1024).
+- Frontend: only tested with jsdom (no real-browser or phone check yet); needs CORS and a `VITE_API_BASE` once deployed (6.4).
 - No same-provider retry; `Retry-After` on 429 is ignored.
+- Demo: the quota Lua script was run against a real Redis once (manual run, 2026-10-27) but the automated tests use `fakeredis`. `/demo/*` is unauthenticated and the outage toggle isn't rate limited (each toggle is one small key that expires after the TTL). Demo calls are not in the request log, so the 6.3 dashboard needs another source for them. Saved answers match only the exact example prompts (not paraphrases). A try is spent even when the providers then fail. Counters are per UTC day. If `DEMO_TRUSTED_PROXY_HOPS` is wrong behind a proxy, every visitor shares one IP (or can spoof theirs).
 
 ---
 

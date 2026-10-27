@@ -77,6 +77,13 @@ class Metrics:
             ["result"],
             registry=self.registry,
         )
+        self._demo_requests = Counter(
+            "gateway_demo_requests_total",
+            "Public demo chat requests by outcome: 'live' (a provider answered), 'cache' (answered "
+            "from the cache), 'example' (saved answer served), 'none' (no answer to show).",
+            ["outcome"],
+            registry=self.registry,
+        )
         self.registry.register(_CacheRatioCollector(self))
 
     def register_breaker(self, breaker: CircuitBreaker, providers: Iterable[str]) -> None:
@@ -88,6 +95,9 @@ class Metrics:
 
     def fallback(self, from_provider: str, to_provider: str) -> None:
         self._fallbacks.labels(from_provider, to_provider).inc()
+
+    def demo_request(self, outcome: str) -> None:
+        self._demo_requests.labels(outcome).inc()
 
     def cache_lookup(self, hit: bool) -> None:
         if hit:

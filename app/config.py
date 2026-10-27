@@ -43,6 +43,15 @@ class Settings(BaseSettings):
     cache_similarity_threshold: float = 0.95
     cache_ttl_s: int = 3600
 
+    # public demo (/demo/*): no API key, limited per IP and overall per UTC day
+    demo_ip_daily_limit: int = 10
+    demo_global_daily_cap: int = 200
+    demo_alias: str = "fast"
+    demo_max_tokens: int = 1024  # Gemini counts its hidden thinking tokens against this
+    demo_outage_ttl_s: int = 300  # a simulated outage switches itself off after this long
+    # proxies in front of the app (e.g. 1 on Render / HF Spaces); 0 = use the socket's address
+    demo_trusted_proxy_hops: int = 0
+
 
 @lru_cache
 def get_settings() -> Settings:

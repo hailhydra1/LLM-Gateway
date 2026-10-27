@@ -1,3 +1,5 @@
+import asyncio
+
 import fakeredis
 import httpx
 import numpy as np
@@ -142,3 +144,29 @@ async def test_broken_cache_fails_open():
     assert r.status_code == 200
     assert "x-gateway-cache" not in r.headers
     assert provider.calls == 1
+
+
+class CountingEmbedder(Embedder):
+    def __init__(self):
+        self.calls = 0
+
+    async def embed(self, text: str) -> np.ndarray:
+        self.calls += 1
+        return unit(1, 0, 0)
+
+
+async def test_startup_warms_the_embedder_in_the_background():
+    embedder = CountingEmbedder()
+    app, *_ = make(embedder=embedder)
+    async with app.router.lifespan_context(app):
+        for _ in range(50):  # the warm-up is a background task: give it a few loop turns
+            if embedder.calls:
+                break
+            await asyncio.sleep(0.01)
+    assert embedder.calls == 1
+
+
+async def test_a_failing_warm_up_does_not_stop_startup():
+    app, *_ = make(embedder=BrokenEmbedder())
+    async with app.router.lifespan_context(app):
+        await asyncio.sleep(0.05)

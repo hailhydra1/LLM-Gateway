@@ -12,6 +12,9 @@ services:
       MODEL_ALIASES: ${MODEL_ALIASES:-}
       RATE_LIMIT_RPM: ${RATE_LIMIT_RPM:-60}
       RATE_LIMIT_TOKENS_PER_DAY: ${RATE_LIMIT_TOKENS_PER_DAY:-0}
+      DEMO_ALIAS: ${DEMO_ALIAS:-fast}
+      DEMO_IP_DAILY_LIMIT: ${DEMO_IP_DAILY_LIMIT:-10}
+      DEMO_GLOBAL_DAILY_CAP: ${DEMO_GLOBAL_DAILY_CAP:-200}
     depends_on:
       redis:
         condition: service_healthy

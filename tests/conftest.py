@@ -3,6 +3,7 @@ import pytest
 
 import app.main
 from app.auth.store import InMemoryKeyStore
+from app.demo.store import DemoStore
 from app.ratelimit.limiter import RedisRateLimiter
 from app.requestlog.store import InMemoryRequestLogStore
 
@@ -27,6 +28,21 @@ def _default_rate_limiter(monkeypatch):
             fakeredis.FakeAsyncRedis(server=fakeredis.FakeServer()),
             settings.rate_limit_rpm,
             settings.rate_limit_tokens_per_day,
+        ),
+    )
+
+
+@pytest.fixture(autouse=True)
+def _default_demo_store(monkeypatch):
+    """Apps built without an explicit demo_store get one backed by fakeredis."""
+    monkeypatch.setattr(
+        app.main,
+        "build_demo_store",
+        lambda settings: DemoStore(
+            fakeredis.FakeAsyncRedis(server=fakeredis.FakeServer()),
+            settings.demo_ip_daily_limit,
+            settings.demo_global_daily_cap,
+            settings.demo_outage_ttl_s,
         ),
     )
 

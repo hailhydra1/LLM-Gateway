@@ -12,7 +12,12 @@ An OpenAI-compatible gateway that sits between your apps and LLM providers (Groq
 - **Per-key rate limits**: requests/minute (sliding window) and tokens/day, enforced atomically in Redis.
 - **Request log and usage**: every request is logged in the background to Postgres; `GET /v1/usage` reports notional cost per day and provider.
 
-Planned: semantic cache, metrics, demo website (see [PLAN.md](PLAN.md)).
+- **Semantic cache**: repeated or paraphrased temperature-0 prompts are answered from Redis.
+- **Public demo API**: `POST /demo/chat` needs no key (per-IP and global daily limits, saved example answers when exhausted); `POST /demo/outage` simulates a provider outage for one visitor's session.
+
+- **Playground website** (`frontend/`): a React page to try the gateway, see cache hits, and simulate a provider outage.
+
+Planned: usage dashboard, deployment, CI (see [PLAN.md](PLAN.md)).
 
 ## Quick start (Docker)
 
@@ -67,6 +72,9 @@ The response includes an `x-gateway-provider` header telling you which provider 
 | `POST /v1/chat/completions` | API key | Chat completion (JSON or `stream: true`) |
 | `GET /v1/usage?from=&to=` | API key | Your own usage and notional cost, by day and provider |
 | `POST /admin/keys` | `ADMIN_TOKEN` | Create an API key |
+| `POST /demo/chat` | none (IP-limited) | Playground chat; returns provider, cache hit/miss, latency, tokens, cost |
+| `POST /demo/outage` | none | Switch a simulated primary-provider outage on/off for a session id |
+| `GET /demo/examples` | none | Example prompts that have saved answers |
 | `GET /health` | none | Liveness check |
 
 Errors use OpenAI's `{"error": {...}}` envelope; see the error table in [ARCHITECTURE.md](ARCHITECTURE.md#7-error-reference).
@@ -85,8 +93,24 @@ Set through environment variables or `.env` (see [.env.example](.env.example)).
 | `RATE_LIMIT_RPM` | 60 | Requests per minute per key |
 | `RATE_LIMIT_TOKENS_PER_DAY` | 0 | Tokens per UTC day per key (0 = unlimited) |
 | `PROVIDER_TIMEOUT_S` | 30 | Per-attempt provider timeout |
+| `DEMO_IP_DAILY_LIMIT`, `DEMO_GLOBAL_DAILY_CAP` | 10, 200 | Live `/demo/chat` requests per IP / in total per UTC day |
+| `DEMO_TRUSTED_PROXY_HOPS` | 0 | Proxies in front of the app, so the visitor's IP is read from `X-Forwarded-For` |
 
 Backoff and circuit-breaker settings are listed in [ARCHITECTURE.md](ARCHITECTURE.md#9-configuration).
+
+## Playground (frontend)
+
+Requires Node 20+. With the backend running on port 8000 (e.g. `docker compose up`):
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173, forwards /demo and /health to the backend
+npm test           # vitest
+npm run build      # type-check + production build into frontend/dist
+```
+
+Set `GATEWAY_URL` to proxy to a backend elsewhere. For a deployed build set `VITE_API_BASE` (see `frontend/.env.example`).
 
 ## Local development
 

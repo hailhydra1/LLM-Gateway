@@ -1,14 +1,17 @@
+import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import admin, chat, health, usage
+from app.api import admin, chat, demo, health, usage
 from app.api import metrics as metrics_api
 from app.auth.store import CachingKeyStore, KeyStore, SqlKeyStore
 from app.cache.embedder import SentenceTransformerEmbedder
 from app.cache.semantic import SemanticCache
 from app.config import Settings, get_settings
 from app.db.session import make_session_factory
+from app.demo.store import DemoStore
 from app.errors import install_error_handlers
 from app.metrics import Metrics
 from app.providers.base import Provider
@@ -20,6 +23,16 @@ from app.requestlog.writer import AsyncRequestLogger
 from app.routing.aliases import Target, parse_aliases
 from app.routing.circuit_breaker import InMemoryCircuitBreaker
 from app.routing.fallback import FallbackRouter
+
+log = logging.getLogger(__name__)
+
+
+async def warm_up(cache: SemanticCache) -> None:
+    """Load the embedding model now instead of during the first visitor's request."""
+    try:
+        await cache.embedder.embed("warm up")
+    except Exception:
+        log.exception("embedder warm-up failed; the first cache lookup will retry")
 
 
 def build_key_store(settings: Settings) -> KeyStore:
@@ -48,6 +61,15 @@ def build_semantic_cache(settings: Settings) -> SemanticCache | None:
     )
 
 
+def build_demo_store(settings: Settings) -> DemoStore:
+    return DemoStore(
+        build_redis(settings.redis_url),
+        settings.demo_ip_daily_limit,
+        settings.demo_global_daily_cap,
+        settings.demo_outage_ttl_s,
+    )
+
+
 def create_app(
     settings: Settings | None = None,
     providers: dict[str, Provider] | None = None,
@@ -56,9 +78,11 @@ def create_app(
     rate_limiter: RateLimiter | None = None,
     request_log_store: RequestLogStore | None = None,
     cache: SemanticCache | None = None,
+    demo_store: DemoStore | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     cache = cache or build_semantic_cache(settings)
+    demo_store = demo_store or build_demo_store(settings)
     key_store = key_store or build_key_store(settings)
     rate_limiter = rate_limiter or build_rate_limiter(settings)
     request_log_store = request_log_store or build_request_log_store(settings)
@@ -68,7 +92,10 @@ def create_app(
     async def lifespan(_: FastAPI):
         await key_store.init()
         await request_log_store.init()
+        warming = asyncio.create_task(warm_up(cache)) if cache is not None else None
         yield
+        if warming is not None:
+            warming.cancel()
         await request_logger.close()  # write out whatever is still queued
 
     app = FastAPI(title=settings.app_name, lifespan=lifespan)
@@ -78,6 +105,7 @@ def create_app(
     app.state.request_log_store = request_log_store
     app.state.request_logger = request_logger
     app.state.cache = cache
+    app.state.demo_store = demo_store
     app.state.providers = providers if providers is not None else build_providers(settings)
     app.state.aliases = aliases if aliases is not None else parse_aliases(settings.model_aliases)
     app.state.metrics = metrics = Metrics()
@@ -101,6 +129,7 @@ def create_app(
     app.include_router(chat.router)
     app.include_router(usage.router)
     app.include_router(admin.router)
+    app.include_router(demo.router)
     return app
 
 

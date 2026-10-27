@@ -2,7 +2,7 @@
 
 Living document: describes the code **as it exists now**. `PLAN.md` says what is *planned*; `DEVLOG.md` says what *happened when*. Updated with every feature (see the last section).
 
-_Last updated: 2026-10-23, after feature 4.2 (cache benchmark)._
+_Last updated: 2026-10-27, after feature 5.1 (metrics)._
 
 **How to read this doc:** sections 1–2 give the big picture and need no background. Section 3 explains the concepts the code relies on. Sections 4–6 follow a request through the system. Sections 7+ are reference material (files, config, tests) to look things up in.
 
@@ -38,7 +38,8 @@ What it does today:
 | Log every request (who, provider, tokens, cost, latency, status) without slowing it | done |
 | Notional cost per request and `GET /v1/usage` spend report | done |
 | Semantic cache: a repeated or paraphrased temperature-0 prompt is answered from Redis without calling a provider | done (threshold 0.95 chosen from the 4.2 benchmark) |
-| Metrics, demo website | planned (`PLAN.md`) |
+| Prometheus `/metrics`: requests, latency, fallbacks, cache hit ratio, breaker state | done |
+| Load test, demo website | planned (`PLAN.md`) |
 
 ---
 
@@ -49,11 +50,13 @@ app/
   main.py          builds the app and wires everything together
   config.py        settings read from environment variables / .env
   errors.py        OpenAI-style error responses
+  metrics.py       Prometheus counters/histogram/gauges (per-app registry)
   api/             the HTTP endpoints (what the outside world sees)
     chat.py          POST /v1/chat/completions
     admin.py         POST /admin/keys
     usage.py         GET /v1/usage
     health.py        GET /health
+    metrics.py       GET /metrics
   auth/            API keys: generate, hash, store, check
   ratelimit/       per-key limits (Redis) and the dependency that enforces them
   cache/           semantic cache: embed the prompt, find a similar stored answer in Redis
@@ -144,6 +147,8 @@ Defaults: trip after 5 failures, retry after 30 s, 1 probe at a time. State is k
 **Embedding and cosine similarity.** An embedding model turns text into a list of numbers (a vector, 384 of them for `all-MiniLM-L6-v2`) such that texts with similar meaning get vectors pointing in similar directions. The **cosine similarity** of two vectors is 1.0 when they point the same way and near 0 when unrelated. Our vectors are normalised to length 1, so cosine similarity is just a dot product.
 
 **Semantic cache.** Instead of matching prompts character by character, we embed the prompt and look for a stored prompt whose similarity is at least the **threshold** (default 0.95). "Capital of France?" can then reuse the answer to "What is the capital of France?". Too low a threshold returns answers to different questions (a *false hit*); too high misses real paraphrases (a *missed hit*); 4.2 measures this. Only `temperature == 0` non-streaming requests are cached: at temperature 0 the answer is meant to be deterministic, so reusing one is safe; at higher temperatures callers expect variety.
+
+**Metrics (Prometheus).** Numbers the server keeps about itself (counters that only go up, histograms of durations, gauges that go up and down) and shows as plain text at `/metrics`. A monitoring server (Prometheus) fetches that page every few seconds and stores the history, so you can graph rates ("requests per second") and alert. The gateway only counts; it doesn't store history. A **histogram** keeps counts per latency bucket (`le="0.5"` = requests that took up to 0.5 s) so percentiles can be computed later. A **label** (e.g. `provider="groq"`) splits one metric into separate series.
 
 **Admin token.** A single secret from the `ADMIN_TOKEN` env var, used only to create API keys. It is a different credential from API keys: one cannot be used in place of the other.
 
@@ -335,6 +340,23 @@ flowchart LR
 
 ---
 
+### Metrics
+
+`GET /metrics` returns Prometheus text for this process (no auth). Each app has its own registry (`app.state.metrics`), so tests don't share counts.
+
+| Metric | Type | Labels | Moves when |
+|---|---|---|---|
+| `gateway_requests_total` | counter | `provider`, `status` | every `POST /v1/chat/completions`, authenticated or not. `provider` is who answered, `cache` for a cache hit, `none` if nobody did (401/404/429/502...) |
+| `gateway_request_duration_seconds` | histogram | `provider` | same moments; arrival to last byte (a stream's full duration) |
+| `gateway_fallbacks_total` | counter | `from_provider`, `to_provider` | the router moves to the next target after a retryable failure |
+| `gateway_cache_lookups_total` | counter | `result=hit\|miss` | each cache lookup (not counted for ineligible requests or failed lookups) |
+| `gateway_cache_hit_ratio` | gauge | | computed at scrape: hits / lookups since start; absent before the first lookup |
+| `gateway_circuit_breaker_state` | gauge | `provider`, `state` | read from the breaker at scrape time; 1 for the current state, 0 for the others |
+
+Requests and latency are recorded in `RequestLogMiddleware` (it already sees the final status and last byte). Fallbacks come from a callback the router calls (`on_fallback`), so `routing/` doesn't import metrics. Prefer rates in queries, e.g. `rate(gateway_fallbacks_total[5m])`.
+
+---
+
 ## 7. Error reference
 
 All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}}`, so official OpenAI clients parse them correctly.
@@ -378,6 +400,10 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 - `admin.py`: `create_key` (`POST /admin/keys`, 201). Whole router requires the admin token.
 - `usage.py`: `GET /v1/usage` (own key only; response models `UsageResponse`, `UsageDay`, `UsageTotals`).
 - `health.py`: `GET /health` → `{"status": "ok"}`.
+- `metrics.py`: `GET /metrics` (hidden from the OpenAPI schema).
+
+### `app/metrics.py`
+`Metrics` (owns a `CollectorRegistry`; `observe_request(provider, status, seconds)`, `fallback(from, to)`, `cache_lookup(hit)`, `register_breaker(breaker, providers)`), plus two scrape-time collectors: `_BreakerCollector` (one-hot state per provider) and `_CacheRatioCollector`.
 
 ### `app/auth/`
 - `keys.py`: `generate_key()` (`gw-` + 256 random bits, URL-safe), `hash_key()` (SHA-256 hex).
@@ -395,7 +421,7 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 ### `app/requestlog/`
 - `store.py`: `RequestEntry` (one row's data), `UsageRow`, `RequestLogStore` (interface: `init`, `add_many`, `usage`), `SqlRequestLogStore`, `InMemoryRequestLogStore` (tests; also has the same `usage` maths in Python).
 - `writer.py`: `AsyncRequestLogger` (`record` = non-blocking enqueue, lazily starts the worker task; `flush` waits for the queue to drain; `close` flushes and stops the worker).
-- `middleware.py`: `RequestLogMiddleware`, a pure ASGI middleware (not `BaseHTTPMiddleware`, which would hide streaming completion). Wraps `send` to learn the status and when the last body chunk went out.
+- `middleware.py`: `RequestLogMiddleware` (also reports to `Metrics`), a pure ASGI middleware (not `BaseHTTPMiddleware`, which would hide streaming completion). Wraps `send` to learn the status and when the last body chunk went out.
 
 ### `app/accounting/`
 - `pricing.py`: `PRICES` table keyed by `(provider, model)`, `cost_usd(...)`. Prices come from third-party trackers and need checking against the providers' pages.
@@ -413,7 +439,7 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 
 ### `app/routing/`
 - `aliases.py`: `Target(provider, model)`, `parse_aliases(spec)` (format `alias=prov:model|prov2:model2,alias2=...`; blank = defaults; malformed = app refuses to start), `resolve(alias, aliases)`.
-- `fallback.py`: `FallbackRouter` with `chat()` → `RouteResult(response, target, attempts)` and `stream()` → `StreamResult(chunks, target, attempts)`. Internals: `_route` (shared loop from the flowchart), `_chat_once` / `_first_chunk` / `_next` (apply timeouts), `_backoff` (full jitter: random between 0 and `min(max, base × 2^(n-1))`), `_relay` (stream wrapper doing breaker bookkeeping). `sleep` and `rng` are injectable so tests are deterministic. Also defines `NoProviderAvailable` and `AllCircuitsOpen`.
+- `fallback.py`: `FallbackRouter` with `chat()` → `RouteResult(response, target, attempts)` and `stream()` → `StreamResult(chunks, target, attempts)`. Internals: `_route` (shared loop from the flowchart), `_chat_once` / `_first_chunk` / `_next` (apply timeouts), `_backoff` (full jitter: random between 0 and `min(max, base × 2^(n-1))`), `_relay` (stream wrapper doing breaker bookkeeping). `sleep` and `rng` are injectable so tests are deterministic. Optional `on_fallback(failed, next)` callback fired before each fallback attempt. Also defines `NoProviderAvailable` and `AllCircuitsOpen`.
 - `circuit_breaker.py`: `CircuitBreaker` interface (`allow`, `record_success`, `record_failure`, `release`, `state`) and `InMemoryCircuitBreaker` (counts *consecutive* failures per provider; open → half-open is evaluated lazily when asked; a late success arriving from before the trip cannot close an open breaker; no locks needed because all methods are synchronous and so atomic on the event loop).
 
 ---
@@ -445,7 +471,7 @@ Model names change often. Defaults were verified 2026-10-16 (`fast` = Groq `open
 
 ## 10. Tests
 
-Run inside the project's `.venv`: `pytest` and `ruff check .` (138 tests at last update). Provider HTTP calls are faked with `respx`; end-to-end tests use the official `openai` Python client against the in-process app.
+Run inside the project's `.venv`: `pytest` and `ruff check .` (146 tests at last update). Provider HTTP calls are faked with `respx`; end-to-end tests use the official `openai` Python client against the in-process app.
 
 | File | Covers |
 |---|---|
@@ -461,6 +487,7 @@ Run inside the project's `.venv`: `pytest` and `ruff check .` (138 tests at last
 | `test_requestlog.py` | a row for each outcome (200/400/404/429/502, streams, mid-stream failure), unauthenticated not logged, slow/broken database doesn't affect requests, full queue, batching, SQL round trip |
 | `test_usage.py` | cost maths, unknown-model cost, usage endpoint totals equal the sum of logged rows (sqlite), date range, key isolation, SQL vs in-memory agreement, validation |
 | `test_cache.py` | exact repeat = hit (provider called once), paraphrase above threshold = hit, different question = miss, threshold decides, only temp-0 non-stream cached, no crossing aliases/params, TTL set, hit logged with `cache_hit` and no spend, broken cache fails open. Uses a fake embedder with hand-placed vectors, not the real model |
+| `test_metrics.py` | request count/latency by provider+status, unauthenticated counted, fallback counter, breaker state moves closed→open, cache hit/miss/ratio, ratio absent before any lookup, apps don't share registries |
 | `conftest.py` | every app built without explicit stores gets an in-memory key store accepting `test-key`, an in-memory request log, and a `fakeredis`-backed limiter (runs the real Lua script) |
 
 ---
@@ -473,7 +500,7 @@ Run inside the project's `.venv`: `pytest` and `ruff check .` (138 tests at last
 - The request log has no retention/cleanup and is only exercised against sqlite in tests, not a real Postgres.
 - No SSE keep-alive comments while waiting on a slow first token.
 - Circuit-breaker state is per process; several server instances would each have their own.
-- No metrics yet (5.1). Rate limits are global defaults, not configurable per key. The Lua script has only been run against `fakeredis`, not a real Redis server.
+- `/metrics` is unauthenticated (restrict it before a public deploy); metrics are per process and reset on restart. Rate limits are global defaults, not configurable per key. The Lua script has only been run against `fakeredis`, not a real Redis server.
 - Tables come from `create_all` at startup; no Alembic migrations. No endpoints to list or revoke keys (`revoked_at` is honoured but only settable directly in the DB).
 - Each request does one DB lookup for the key (no cache); revisit in the profiling pass (5.3).
 - Semantic cache: tests use a fake embedder, but `bench/cache_bench.py` runs the real MiniLM model; lookup scans every entry of the alias (O(n), fine for hundreds, not millions); entries are shared across API keys (one key can receive an answer first generated for another); a multi-turn conversation is embedded as one string (MiniLM truncates long input); 0.95 was picked from the 4.2 benchmark on a hand-made prompt set, not real traffic (it saves only ~17% of calls there; many paraphrases score 0.80-0.93); the first request after startup is slow while the model loads; the Docker image now pulls in PyTorch via `sentence-transformers` (large).

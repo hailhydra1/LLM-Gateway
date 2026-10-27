@@ -15,7 +15,7 @@
 ## Status
 
 - **Current phase:** 5
-- **Last completed feature:** 4.2 (next: 5.1)
+- **Last completed feature:** 5.1 (next: 5.2)
 - **Notes / decisions:** Local Python is 3.11, so `requires-python >=3.11`; Docker image uses 3.12. `docker compose up` verified (app+redis+postgres healthy, /health ok). Model names churn: verified live 2026-10-16 — fast=groq openai/gpt-oss-20b, smart=gemini-3.5-flash (llama-3.1-8b-instant and gemini-2.5-flash are gone; gemini-flash-latest was overloaded). Re-check via the providers' /models endpoints if 404s appear.
 
 ---
@@ -110,7 +110,7 @@ gateway/
 
 ## Phase 5 — Performance & observability
 
-- [ ] **5.1 Metrics.** `/metrics` (Prometheus): request count by provider and status, fallback count, cache hit ratio, a latency histogram, and circuit-breaker state.
+- [x] **5.1 Metrics.** `/metrics` (Prometheus): request count by provider and status, fallback count, cache hit ratio, a latency histogram, and circuit-breaker state.
   - *Done when:* `/metrics` exposes all of the above and they move during a test run.
 - [ ] **5.2 Load test.** `bench/locustfile.py` against the `MockProvider` with fixed 300 ms latency, so the test measures gateway overhead. Step up RPS until errors or latency degrade; record p50/p95/p99 added latency and max sustainable RPS, plus machine specs.
   - *Done when:* results are in `BENCHMARKS.md`, and the resume uses only these numbers.

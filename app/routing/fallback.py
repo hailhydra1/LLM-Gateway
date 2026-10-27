@@ -45,6 +45,7 @@ class FallbackRouter:
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         rng: random.Random | None = None,
         breaker: CircuitBreaker | None = None,
+        on_fallback: Callable[[str, str], None] | None = None,
     ):
         self._providers = providers
         self._timeout_s = timeout_s
@@ -53,6 +54,7 @@ class FallbackRouter:
         self._sleep = sleep
         self._rng = rng or random.Random()
         self.breaker = breaker or InMemoryCircuitBreaker()
+        self._on_fallback = on_fallback  # (failed provider, provider tried next)
 
     def _backoff(self, failures: int) -> float:
         """Full jitter: uniform(0, min(cap, base * 2^(failures-1)))."""
@@ -104,6 +106,7 @@ class FallbackRouter:
         verdict for the winning target (streams are only healthy once they finish).
         """
         last_error: ProviderError | None = None
+        last_failed: str | None = None
         attempts = 0
         skipped_open: list[str] = []
         for target in chain:
@@ -115,6 +118,8 @@ class FallbackRouter:
                 continue
             try:
                 if attempts:
+                    if self._on_fallback and last_failed:
+                        self._on_fallback(last_failed, target.provider)
                     await self._sleep(self._backoff(attempts))
                 attempts += 1
                 result = await call(provider, req.model_copy(update={"model": target.model}))
@@ -124,7 +129,7 @@ class FallbackRouter:
                     self.breaker.record_success(target.provider)
                     raise
                 self.breaker.record_failure(target.provider)
-                last_error = e
+                last_error, last_failed = e, target.provider
                 continue
             except BaseException:
                 self.breaker.release(target.provider)  # cancelled/crashed: free the probe slot

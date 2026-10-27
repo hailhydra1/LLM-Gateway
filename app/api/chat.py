@@ -107,6 +107,7 @@ async def chat_completions(req: ChatRequest, request: Request, response: Respons
             log.exception("cache lookup failed; continuing without cache")
         else:
             response.headers["x-gateway-cache"] = "hit" if lookup.hit else "miss"
+            request.app.state.metrics.cache_lookup(lookup.hit is not None)
             if lookup.hit:
                 hit = lookup.hit
                 response.headers["x-gateway-provider"] = hit.provider

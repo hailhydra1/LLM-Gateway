@@ -12,6 +12,7 @@ dependencies = [
     "asyncpg>=0.29",
     "redis>=5",
     "numpy>=1.26",
+    "prometheus-client>=0.20",
     "sentence-transformers>=3.0",
 ]
 

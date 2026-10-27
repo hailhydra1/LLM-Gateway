@@ -3,12 +3,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api import admin, chat, health, usage
+from app.api import metrics as metrics_api
 from app.auth.store import KeyStore, SqlKeyStore
 from app.cache.embedder import SentenceTransformerEmbedder
 from app.cache.semantic import SemanticCache
 from app.config import Settings, get_settings
 from app.db.session import make_session_factory
 from app.errors import install_error_handlers
+from app.metrics import Metrics
 from app.providers.base import Provider
 from app.providers.registry import build_providers
 from app.ratelimit.limiter import RateLimiter, RedisRateLimiter, build_redis
@@ -77,8 +79,10 @@ def create_app(
     app.state.cache = cache
     app.state.providers = providers if providers is not None else build_providers(settings)
     app.state.aliases = aliases if aliases is not None else parse_aliases(settings.model_aliases)
+    app.state.metrics = metrics = Metrics()
     app.state.router = FallbackRouter(
         app.state.providers,
+        on_fallback=metrics.fallback,
         timeout_s=settings.provider_timeout_s,
         backoff_base_s=settings.backoff_base_s,
         backoff_max_s=settings.backoff_max_s,
@@ -88,9 +92,11 @@ def create_app(
             half_open_max_calls=settings.breaker_half_open_max_calls,
         ),
     )
+    metrics.register_breaker(app.state.router.breaker, app.state.providers)
     install_error_handlers(app)
-    app.add_middleware(RequestLogMiddleware, logger=request_logger)
+    app.add_middleware(RequestLogMiddleware, logger=request_logger, metrics=metrics)
     app.include_router(health.router)
+    app.include_router(metrics_api.router)
     app.include_router(chat.router)
     app.include_router(usage.router)
     app.include_router(admin.router)

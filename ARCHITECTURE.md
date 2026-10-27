@@ -2,7 +2,7 @@
 
 Living document: describes the code **as it exists now**. `PLAN.md` says what is *planned*; `DEVLOG.md` says what *happened when*. Updated with every feature (see the last section).
 
-_Last updated: 2026-10-27, after feature 5.1 (metrics)._
+_Last updated: 2026-10-27, after feature 5.3 (profiling pass)._
 
 **How to read this doc:** sections 1–2 give the big picture and need no background. Section 3 explains the concepts the code relies on. Sections 4–6 follow a request through the system. Sections 7+ are reference material (files, config, tests) to look things up in.
 
@@ -39,7 +39,8 @@ What it does today:
 | Notional cost per request and `GET /v1/usage` spend report | done |
 | Semantic cache: a repeated or paraphrased temperature-0 prompt is answered from Redis without calling a provider | done (threshold 0.95 chosen from the 4.2 benchmark) |
 | Prometheus `/metrics`: requests, latency, fallbacks, cache hit ratio, breaker state | done |
-| Load test, demo website | planned (`PLAN.md`) |
+| Load test (`bench/locustfile.py`): ~600 RPS sustainable on one worker after the 5.3 fix, results in `BENCHMARKS.md` | done |
+| Demo website | planned (`PLAN.md`) |
 
 ---
 
@@ -65,7 +66,7 @@ app/
   db/              database table definitions and connection helpers
   routing/         the "brain": which provider to call, fallback, circuit breaker
   providers/       one adapter per AI provider (Groq, Gemini, Mock)
-bench/             benchmark scripts (`build_replay_set.py`, `cache_bench.py`, `replay_set.jsonl`); results in `BENCHMARKS.md`
+bench/             benchmark scripts (`build_replay_set.py`, `cache_bench.py`, `replay_set.jsonl`, `locustfile.py`, `run_load.py`); results in `BENCHMARKS.md`
 tests/             automated tests
 Dockerfile, docker-compose.yml   run app + Redis + Postgres together
 README.md          setup and usage for newcomers
@@ -382,7 +383,7 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 ## 8. File and symbol reference
 
 ### `app/main.py`
-- `build_key_store(settings)`: default `SqlKeyStore` on `database_url` (the DB engine connects lazily, so building it needs no running database). Tests replace this in `tests/conftest.py`.
+- `build_key_store(settings)`: default `SqlKeyStore` on `database_url`, wrapped in `CachingKeyStore` unless `KEY_CACHE_TTL_S=0` (the DB engine connects lazily, so building it needs no running database). Tests replace this in `tests/conftest.py`.
 - `build_request_log_store(settings)`: default `SqlRequestLogStore` (its own engine on `database_url`). Replaced in tests.
 - `build_rate_limiter(settings)`: default `RedisRateLimiter` on `redis_url` (connects lazily). Tests replace it in `tests/conftest.py`.
 - `create_app(settings, providers, aliases, key_store, rate_limiter, request_log_store)`: builds the FastAPI app, stores shared objects on `app.state`, installs error handlers, mounts routers `health`, `chat`, `admin`. A lifespan hook calls `key_store.init()`. Parameters exist so tests can inject fakes. (httpx's `ASGITransport` doesn't run the lifespan hook, so tests with a SQL store call `init()` themselves.)
@@ -405,9 +406,13 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 ### `app/metrics.py`
 `Metrics` (owns a `CollectorRegistry`; `observe_request(provider, status, seconds)`, `fallback(from, to)`, `cache_lookup(hit)`, `register_breaker(breaker, providers)`), plus two scrape-time collectors: `_BreakerCollector` (one-hot state per provider) and `_CacheRatioCollector`.
 
+### `bench/` (load test)
+- `locustfile.py`: `ChatUser`, a Locust `FastHttpUser` sending one chat request per second (`constant_throughput(1)`, so N users = N RPS) with a random start offset so users don't fire in lockstep. Needs `GATEWAY_API_KEY`.
+- `run_load.py`: runs the locustfile headless once per RPS step, reads Locust's CSV, prints a Markdown table (achieved RPS, failures, p50/p95/p99 *added* latency = measured − upstream delay). Needs a running gateway with `MOCK_LATENCY_S=0.3`, cache off, high rate limit.
+
 ### `app/auth/`
 - `keys.py`: `generate_key()` (`gw-` + 256 random bits, URL-safe), `hash_key()` (SHA-256 hex).
-- `store.py`: `KeyStore` (interface: `init`, `add`, `lookup`), `SqlKeyStore` (SQLAlchemy async), `InMemoryKeyStore` (tests), `KeyRecord` (id, name, prefix, created_at).
+- `store.py`: `KeyStore` (interface: `init`, `add`, `lookup`), `SqlKeyStore` (SQLAlchemy async), `CachingKeyStore` (wraps another store: found keys cached in memory for `KEY_CACHE_TTL_S`, concurrent misses share one DB call, unknown keys never cached, max 10 000 entries), `InMemoryKeyStore` (tests), `KeyRecord` (id, name, prefix, created_at).
 - `deps.py`: FastAPI dependencies `require_api_key` and `require_admin`, plus bearer-header parsing.
 
 ### `app/db/`
@@ -457,12 +462,14 @@ Set via environment variables or a `.env` file (see `.env.example`).
 | `BREAKER_FAILURE_THRESHOLD` / `_RECOVERY_TIMEOUT_S` / `_HALF_OPEN_MAX_CALLS` | 5 / 30 / 1 | circuit breaker |
 | `DATABASE_URL` | local Postgres (asyncpg) | `SqlKeyStore` (tests use sqlite) |
 | `ADMIN_TOKEN` | blank = admin API disabled | `require_admin` |
+| `KEY_CACHE_TTL_S` | 30 | seconds a valid API key is cached in memory (0 = off); a revoked key works this long |
 | `REDIS_URL` | local Redis | rate limiter |
 | `RATE_LIMIT_RPM` | 60 | requests per minute per API key |
 | `RATE_LIMIT_TOKENS_PER_DAY` | 0 (unlimited) | tokens per UTC day per API key |
 | `CACHE_ENABLED` | true | semantic cache on/off |
 | `CACHE_SIMILARITY_THRESHOLD` | 0.95 | minimum cosine similarity for a hit |
 | `CACHE_TTL_S` | 3600 | lifetime of a cache entry |
+| `MOCK_LATENCY_S` | 0 | fixed delay of the built-in `mock` provider (load tests use 0.3) |
 | `ENVIRONMENT` | `dev` | not used yet |
 
 Model names change often. Defaults were verified 2026-10-16 (`fast` = Groq `openai/gpt-oss-20b`, `smart` = `gemini-3.5-flash`); if you see 404s, check the providers' `/models` endpoints.
@@ -471,7 +478,7 @@ Model names change often. Defaults were verified 2026-10-16 (`fast` = Groq `open
 
 ## 10. Tests
 
-Run inside the project's `.venv`: `pytest` and `ruff check .` (146 tests at last update). Provider HTTP calls are faked with `respx`; end-to-end tests use the official `openai` Python client against the in-process app.
+Run inside the project's `.venv`: `pytest` and `ruff check .` (151 tests at last update). Provider HTTP calls are faked with `respx`; end-to-end tests use the official `openai` Python client against the in-process app.
 
 | File | Covers |
 |---|---|
@@ -484,6 +491,7 @@ Run inside the project's `.venv`: `pytest` and `ruff check .` (146 tests at last
 | `test_streaming.py` | SSE framing, fallback before first chunk, mid-stream failure, breaker accounting |
 | `test_auth.py` | key creation, all 401 cases, hash-only storage (sqlite), revoked key, admin vs API token separation |
 | `test_ratelimit.py` | 429 + headers, per-key isolation, streaming, sliding window, parallel no-over-admission (50 HTTP / 200 direct), token budget and accounting, fail-open |
+| `test_auth.py` also covers `CachingKeyStore`: TTL expiry, unknown keys not cached, concurrent lookups share one call, errors not cached, size bound |
 | `test_requestlog.py` | a row for each outcome (200/400/404/429/502, streams, mid-stream failure), unauthenticated not logged, slow/broken database doesn't affect requests, full queue, batching, SQL round trip |
 | `test_usage.py` | cost maths, unknown-model cost, usage endpoint totals equal the sum of logged rows (sqlite), date range, key isolation, SQL vs in-memory agreement, validation |
 | `test_cache.py` | exact repeat = hit (provider called once), paraphrase above threshold = hit, different question = miss, threshold decides, only temp-0 non-stream cached, no crossing aliases/params, TTL set, hit logged with `cache_hit` and no spend, broken cache fails open. Uses a fake embedder with hand-placed vectors, not the real model |
@@ -502,8 +510,9 @@ Run inside the project's `.venv`: `pytest` and `ruff check .` (146 tests at last
 - Circuit-breaker state is per process; several server instances would each have their own.
 - `/metrics` is unauthenticated (restrict it before a public deploy); metrics are per process and reset on restart. Rate limits are global defaults, not configurable per key. The Lua script has only been run against `fakeredis`, not a real Redis server.
 - Tables come from `create_all` at startup; no Alembic migrations. No endpoints to list or revoke keys (`revoked_at` is honoured but only settable directly in the DB).
-- Each request does one DB lookup for the key (no cache); revisit in the profiling pass (5.3).
+- API keys are cached in memory for `KEY_CACHE_TTL_S`: a revoked key keeps working for up to that long (per process; there is no revoke endpoint yet). Unknown keys are not cached, so a flood of bad keys reaches the database.
 - Semantic cache: tests use a fake embedder, but `bench/cache_bench.py` runs the real MiniLM model; lookup scans every entry of the alias (O(n), fine for hundreds, not millions); entries are shared across API keys (one key can receive an answer first generated for another); a multi-turn conversation is embedded as one string (MiniLM truncates long input); 0.95 was picked from the 4.2 benchmark on a hand-made prompt set, not real traffic (it saves only ~17% of calls there; many paraphrases score 0.80-0.93); the first request after startup is slow while the model loads; the Docker image now pulls in PyTorch via `sentence-transformers` (large).
+- Load test: 5.3 found the per-request key lookup in Postgres (85 ms mean at 200 RPS) was the main delay; caching it raised sustainable load from ~400 to ~600 RPS. Added latency at low RPS is still ~20 ms, with the two Redis calls per request (rate-limit check, token recording) as the next suspects. Load numbers come from one laptop with all components sharing the CPU.
 - No same-provider retry; `Retry-After` on 429 is ignored.
 
 ---

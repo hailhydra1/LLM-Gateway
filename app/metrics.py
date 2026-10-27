@@ -8,7 +8,7 @@ from prometheus_client.core import GaugeMetricFamily
 from app.routing.circuit_breaker import BreakerState, CircuitBreaker
 
 CONTENT_TYPE = "text/plain; version=0.0.4; charset=utf-8"
-LATENCY_BUCKETS = (0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60)
+LATENCY_BUCKETS = (0.01, 0.025, 0.05, 0.1, 0.25, 0.3, 0.35, 0.4, 0.5, 1, 2.5, 5, 10, 30, 60)
 
 
 class _BreakerCollector:

@@ -15,9 +15,14 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     gemini_api_key: str = ""
     admin_token: str = ""
+    # how long a valid API key stays cached in memory (a revoked key works this long); 0 = off
+    key_cache_ttl_s: float = 30.0
 
     # alias=provider:model,... — blank means built-in defaults (see app/routing/aliases.py)
     model_aliases: str = ""
+
+    # fixed delay of the built-in mock provider (load tests measure gateway overhead against it)
+    mock_latency_s: float = 0.0
 
     # fallback routing
     provider_timeout_s: float = 30.0

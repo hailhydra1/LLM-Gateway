@@ -1,10 +1,12 @@
+import asyncio
+
 import httpx
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.auth.keys import generate_key, hash_key
-from app.auth.store import SqlKeyStore
+from app.auth.store import CachingKeyStore, InMemoryKeyStore, SqlKeyStore
 from app.config import Settings
 from app.db.models import ApiKey
 from app.main import create_app
@@ -140,3 +142,65 @@ async def test_key_name_validated(env):
 async def test_health_needs_no_key(env):
     http, _ = env
     assert (await http.get("/health")).status_code == 200
+
+
+class CountingStore(InMemoryKeyStore):
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.lookups = 0
+
+    async def lookup(self, key):
+        self.lookups += 1
+        await asyncio.sleep(0)
+        return await super().lookup(key)
+
+
+async def test_caching_store_skips_inner_lookup_until_ttl_expires():
+    now = [0.0]
+    inner = CountingStore(("k1",))
+    store = CachingKeyStore(inner, ttl_s=30, clock=lambda: now[0])
+    first = await store.lookup("k1")
+    assert first and (await store.lookup("k1")) == first
+    assert inner.lookups == 1
+    now[0] = 31
+    await store.lookup("k1")
+    assert inner.lookups == 2
+
+
+async def test_caching_store_does_not_cache_unknown_keys():
+    inner = CountingStore(("k1",))
+    store = CachingKeyStore(inner)
+    assert await store.lookup("nope") is None
+    await inner.add("late", "nope")  # created after the miss: must work immediately
+    assert await store.lookup("nope") is not None
+    assert inner.lookups == 2
+
+
+async def test_caching_store_shares_one_lookup_between_concurrent_requests():
+    inner = CountingStore(("k1",))
+    store = CachingKeyStore(inner)
+    results = await asyncio.gather(*(store.lookup("k1") for _ in range(20)))
+    assert all(r == results[0] and r is not None for r in results)
+    assert inner.lookups == 1
+
+
+async def test_caching_store_propagates_errors_and_recovers():
+    class Flaky(CountingStore):
+        async def lookup(self, key):
+            self.lookups += 1
+            if self.lookups == 1:
+                raise RuntimeError("db down")
+            return await super().lookup(key)
+
+    store = CachingKeyStore(Flaky(("k1",)))
+    with pytest.raises(RuntimeError):
+        await store.lookup("k1")
+    assert await store.lookup("k1") is not None  # failure was not cached
+
+
+async def test_caching_store_is_bounded():
+    inner = CountingStore(("a", "b", "c"))
+    store = CachingKeyStore(inner, max_entries=2)
+    for k in ("a", "b", "c", "a"):
+        await store.lookup(k)
+    assert inner.lookups == 4  # "a" was dropped when the cache filled up

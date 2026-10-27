@@ -4,7 +4,7 @@ from fastapi import FastAPI
 
 from app.api import admin, chat, health, usage
 from app.api import metrics as metrics_api
-from app.auth.store import KeyStore, SqlKeyStore
+from app.auth.store import CachingKeyStore, KeyStore, SqlKeyStore
 from app.cache.embedder import SentenceTransformerEmbedder
 from app.cache.semantic import SemanticCache
 from app.config import Settings, get_settings
@@ -23,7 +23,8 @@ from app.routing.fallback import FallbackRouter
 
 
 def build_key_store(settings: Settings) -> KeyStore:
-    return SqlKeyStore(make_session_factory(settings.database_url))
+    store = SqlKeyStore(make_session_factory(settings.database_url))
+    return CachingKeyStore(store, settings.key_cache_ttl_s) if settings.key_cache_ttl_s else store
 
 
 def build_request_log_store(settings: Settings) -> RequestLogStore:

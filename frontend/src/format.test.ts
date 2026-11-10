@@ -1,4 +1,4 @@
-import { formatCost, formatLatency, formatTokens } from "./format";
+import { formatCost, formatLatency, formatPercent, formatTokens } from "./format";
 
 describe("format", () => {
   it("shows latency in ms below a second and seconds above", () => {
@@ -16,5 +16,14 @@ describe("format", () => {
 
   it("shows token counts", () => {
     expect(formatTokens(12, 34)).toBe("12 in · 34 out");
+  });
+});
+
+describe("formatPercent", () => {
+  it("rounds a ratio to a whole percentage and shows a dash when there is none", () => {
+    expect(formatPercent(0.5)).toBe("50%");
+    expect(formatPercent(0.3333)).toBe("33%");
+    expect(formatPercent(0)).toBe("0%");
+    expect(formatPercent(null)).toBe("—");
   });
 });

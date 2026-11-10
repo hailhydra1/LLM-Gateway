@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     demo_alias: str = "fast"
     demo_max_tokens: int = 1024  # Gemini counts its hidden thinking tokens against this
     demo_outage_ttl_s: int = 300  # a simulated outage switches itself off after this long
+    demo_stats_cache_s: float = 15  # how long GET /demo/stats reuses its answer (0 = never)
     # proxies in front of the app (e.g. 1 on Render / HF Spaces); 0 = use the socket's address
     demo_trusted_proxy_hops: int = 0
 

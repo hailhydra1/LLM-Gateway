@@ -15,7 +15,7 @@
 ## Status
 
 - **Current phase:** 6
-- **Last completed feature:** 6.2 (next: 6.3)
+- **Last completed feature:** 6.3 (next: 6.4). 6.3's "live data from the deployed backend" check is deferred to 6.4 (nothing is deployed yet); it was verified against a local backend with synthetic stats.
 - **Notes / decisions:** Local Python is 3.11, so `requires-python >=3.11`; Docker image uses 3.12. `docker compose up` verified (app+redis+postgres healthy, /health ok). Model names churn: verified live 2026-10-16 — fast=groq openai/gpt-oss-20b, smart=gemini-3.5-flash (llama-3.1-8b-instant and gemini-2.5-flash are gone; gemini-flash-latest was overloaded). Re-check via the providers' /models endpoints if 404s appear.
 
 ---
@@ -123,7 +123,7 @@ gateway/
   - *Done when:* hitting the limits never errors badly and always returns a friendly response.
 - [x] **6.2 Frontend — Playground.** A prompt box, example prompts, and a response panel showing provider, cache hit/miss, latency, tokens and cost, plus a "Simulate provider outage" toggle. Include a "waking up the server…" state for cold starts.
   - *Done when:* a visitor can see a cache hit and a failover within 1 minute of landing.
-- [ ] **6.3 Frontend — Dashboard.** Charts from the usage/log data: requests over time, cache hit rate, fallbacks, spend by provider.
+- [x] **6.3 Frontend — Dashboard.** Charts from the usage/log data: requests over time, cache hit rate, fallbacks, spend by provider.
   - *Done when:* the dashboard renders with live data from the deployed backend.
 - [ ] **6.4 Deploy.** Backend to HF Spaces (Docker) or Render, with Upstash + Neon wired via secrets; frontend to Vercel. Add CORS, environment-based config, and a health check.
   - *Done when:* the public URLs work from a phone, including after a cold start.

@@ -13,3 +13,9 @@ export function formatCost(usd: number | null): string {
 export function formatTokens(prompt: number, completion: number): string {
   return `${prompt} in · ${completion} out`;
 }
+
+/** A 0-1 ratio as a percentage; null (nothing to divide by yet) shows as a dash. */
+export function formatPercent(ratio: number | null): string {
+  if (ratio === null) return "—";
+  return `${Math.round(ratio * 100)}%`;
+}

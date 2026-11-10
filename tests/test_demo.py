@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime, timedelta
 
 import fakeredis
 import httpx
@@ -8,7 +9,7 @@ from app.cache.embedder import Embedder
 from app.cache.semantic import SemanticCache
 from app.config import Settings
 from app.demo.examples import EXAMPLES, find_example
-from app.demo.store import DemoStore
+from app.demo.store import DemoEvent, DemoStore
 from app.main import create_app
 from app.providers.mock import MockProvider
 from app.routing.aliases import Target
@@ -48,7 +49,8 @@ class BrokenStore(DemoStore):
 
 
 def make(cache=False, chain=None, store_cls=DemoStore, **settings):
-    settings = Settings(backoff_base_s=0, backoff_max_s=0, **settings)
+    defaults = {"backoff_base_s": 0, "backoff_max_s": 0, "demo_stats_cache_s": 0}
+    settings = Settings(**{**defaults, **settings})
     providers = {
         "groq": MockProvider(name="groq", reply="from groq"),
         "gemini": MockProvider(name="gemini", reply="from gemini"),
@@ -181,8 +183,8 @@ async def test_parallel_requests_never_exceed_the_limits():
 async def test_counters_expire():
     _, http, _, redis = make()
     await chat(http)
-    keys = [k async for k in redis.scan_iter(match="demo:*")]
-    assert len(keys) == 2
+    keys = [k async for k in redis.scan_iter(match="demo:*") if b"demo:stats:" not in k]
+    assert len(keys) == 2  # the per-IP and the global counter (stats keys have their own TTL)
     for key in keys:
         assert 0 < await redis.ttl(key) <= 2 * 86400
 
@@ -311,3 +313,126 @@ async def test_demo_outcomes_are_counted():
     assert 'gateway_demo_requests_total{outcome="live"} 1.0' in text
     assert 'gateway_demo_requests_total{outcome="example"} 1.0' in text
     assert 'gateway_demo_requests_total{outcome="none"} 1.0' in text
+
+
+# ---- dashboard stats (GET /demo/stats) ----
+
+
+async def stats(http, range_="24h"):
+    r = await http.get("/demo/stats", params={"range": range_})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def test_stats_start_empty_with_a_full_set_of_buckets():
+    _, http, _, _ = make()
+    d = await stats(http)
+    assert (d["range"], d["bucket"], len(d["buckets"])) == ("24h", "hour", 24)
+    assert d["totals"]["requests"] == 0 and d["totals"]["cache_hit_rate"] is None
+    assert d["providers"] == [] and d["notional"] is True
+    week = await stats(http, "7d")
+    assert (week["bucket"], len(week["buckets"])) == ("day", 7)
+
+
+async def test_stats_count_live_cache_hits_spend_and_providers():
+    _, http, _, _ = make(cache=True)
+    await chat(http)  # miss -> groq
+    await chat(http)  # exact repeat -> hit
+    await chat(http, "Capital of France?")  # paraphrase -> hit
+    await chat(http, "Why is the sky blue?")  # miss -> groq
+    d = await stats(http)
+    t = d["totals"]
+    assert (t["requests"], t["live"], t["cached"], t["degraded"]) == (4, 2, 2, 0)
+    assert t["cache_hit_rate"] == 0.5 and t["fallbacks"] == 0 and t["cost_usd"] > 0
+    assert d["buckets"][-1]["requests"] == 4  # all in the current hour
+    by_name = {p["provider"]: p for p in d["providers"]}
+    assert by_name["groq"]["requests"] == 2 and by_name["groq"]["cost_usd"] == t["cost_usd"]
+    assert by_name["cache"]["requests"] == 2 and by_name["cache"]["cost_usd"] == 0
+    assert (await stats(http, "7d"))["totals"]["requests"] == 4
+
+
+async def test_real_and_simulated_failovers_are_counted_apart():
+    _, http, providers, _ = make()
+    await outage(http, True)
+    await chat(http, session=SESSION)  # pretend outage: groq "fails", gemini answers
+    await outage(http, False)
+    providers["groq"].down = True
+    await chat(http, session=SESSION)  # the real groq is down
+    t = (await stats(http))["totals"]
+    assert (t["fallbacks"], t["simulated_fallbacks"]) == (1, 1)
+    assert {p["provider"] for p in (await stats(http))["providers"]} == {"gemini"}
+
+
+async def test_degraded_answers_are_counted_and_have_no_provider():
+    _, http, _, _ = make(demo_ip_daily_limit=1)
+    await chat(http)
+    await chat(http)  # over the limit -> saved example
+    await chat(http, "Something else")  # over the limit, no saved answer
+    t = (await stats(http))["totals"]
+    assert (t["requests"], t["live"], t["degraded"]) == (3, 1, 2)
+
+
+async def test_a_failing_stats_write_never_reaches_the_visitor():
+    class NoRecord(DemoStore):
+        async def record(self, event, now=None):
+            raise ConnectionError("redis is down")
+
+    _, http, _, _ = make(store_cls=NoRecord)
+    assert (await chat(http))["source"] == "live"
+
+
+async def test_stats_read_failure_is_a_503_in_the_error_envelope():
+    class NoStats(DemoStore):
+        async def stats(self, buckets, bucket_hours, now=None):
+            raise ConnectionError("redis is down")
+
+    _, http, _, _ = make(store_cls=NoStats)
+    r = await http.get("/demo/stats")
+    assert r.status_code == 503 and r.json()["error"]["code"] == "stats_unavailable"
+
+
+async def test_stats_answers_are_reused_for_the_cache_window():
+    _, http, _, _ = make(demo_stats_cache_s=60)
+    assert (await stats(http))["totals"]["requests"] == 0
+    await chat(http)
+    assert (await stats(http))["totals"]["requests"] == 0  # still the remembered answer
+    assert (await stats(http, "7d"))["totals"]["requests"] == 1  # each range has its own
+
+
+async def test_stats_rejects_an_unknown_range():
+    _, http, _, _ = make()
+    assert (await http.get("/demo/stats", params={"range": "1y"})).status_code == 400
+
+
+async def test_store_buckets_by_hour_and_by_utc_day():
+    _, _, _, redis = make()
+    store = DemoStore(redis, 10, 200, 300)
+    now = datetime(2026, 11, 11, 10, 30, tzinfo=UTC)
+    live = DemoEvent("live", "groq", "miss", tokens=100, cost_usd=0.000005)
+    await store.record(live, now=now)
+    await store.record(live, now=now.replace(minute=5))  # same hour
+    await store.record(live, now=now - timedelta(hours=1))
+    await store.record(live, now=now - timedelta(days=1))  # yesterday, same hour
+    await store.record(live, now=now - timedelta(days=9))  # too old for any view
+
+    hourly = (await store.stats(24, 1, now=now)).buckets
+    assert [b.requests for b in hourly[-3:]] == [0, 1, 2]
+    assert hourly[-1].start == datetime(2026, 11, 11, 10, tzinfo=UTC)
+    assert sum(b.requests for b in hourly) == 3  # yesterday's 10:30 is before the first bucket
+
+    daily = await store.stats(7, 24, now=now)
+    assert [b.requests for b in daily.buckets] == [0, 0, 0, 0, 0, 1, 3]
+    assert daily.buckets[-1].tokens == 300 and daily.buckets[-1].cost_usd == 0.000015
+    assert (daily.providers[0].provider, daily.providers[0].requests) == ("groq", 4)
+    assert daily.providers[0].tokens == 400
+
+
+async def test_stats_keys_expire_and_hold_only_counters():
+    _, _, _, redis = make()
+    store = DemoStore(redis, 10, 200, 300)
+    await store.record(DemoEvent("live", "groq", "miss", tokens=5, cost_usd=0.1))
+    (key,) = [k async for k in redis.scan_iter("demo:stats:*")]
+    assert 0 < await redis.ttl(key) <= 8 * 86400
+    allowed = {"req", "live", "cache_miss", "p:groq", "t:groq", "c:groq"}
+    for field in await redis.hkeys(key):
+        assert field.decode().split(":", 1)[1] in allowed

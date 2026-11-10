@@ -6,6 +6,7 @@ friendly notice and, where possible, a saved example answer; only a malformed bo
 
 import logging
 import time
+from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Request
@@ -14,6 +15,8 @@ from pydantic import BaseModel, StringConstraints
 from app.accounting.pricing import cost_usd
 from app.cache.semantic import cacheable
 from app.demo.examples import EXAMPLES, find_example
+from app.demo.store import DemoEvent
+from app.errors import GatewayError
 from app.providers.base import ChatRequest, Message
 from app.providers.mock import MockProvider
 from app.routing.aliases import resolve
@@ -210,6 +213,25 @@ async def _live(
     )
 
 
+async def _record(request: Request, response: DemoChatResponse) -> None:
+    """Count this request for the dashboard. Best effort: a failure never reaches the visitor."""
+    usage_tokens = response.prompt_tokens + response.completion_tokens
+    try:
+        await request.app.state.demo_store.record(
+            DemoEvent(
+                source=response.source,
+                provider=response.provider,
+                cache=response.cache,
+                tokens=usage_tokens,
+                cost_usd=response.cost_usd or 0.0,
+                failed_over=response.failed_over_from is not None,
+                simulated=response.outage,
+            )
+        )
+    except Exception:
+        log.exception("demo stats recording failed")
+
+
 @router.get("/examples")
 async def examples() -> dict[str, list[str]]:
     return {"examples": [e.prompt for e in EXAMPLES]}
@@ -223,15 +245,106 @@ async def demo_chat(body: DemoChatRequest, request: Request) -> DemoChatResponse
         quota = await request.app.state.demo_store.acquire(ip)
     except Exception:
         # Without a working counter the global cap can't be enforced, so don't call providers.
+        # (Redis is down, so there is nothing to record to either.)
         log.exception("demo quota check failed; serving examples only")
         return _degraded(request, body.prompt, "unavailable", None)
     if not quota.allowed:
-        return _degraded(request, body.prompt, quota.reason or "global", quota.ip_remaining)
+        response = _degraded(request, body.prompt, quota.reason or "global", quota.ip_remaining)
+    else:
+        try:
+            response = await _live(request, body.prompt, body.session_id, quota.ip_remaining)
+        except Exception:
+            log.exception("demo live request failed")
+            response = _degraded(request, body.prompt, "providers_down", quota.ip_remaining)
+    await _record(request, response)
+    return response
+
+
+class StatsBucketOut(BaseModel):
+    start: datetime
+    requests: int
+    live: int
+    cached: int
+    degraded: int
+    cache_hits: int
+    cache_misses: int
+    fallbacks: int
+    simulated_fallbacks: int
+    tokens: int
+    cost_usd: float
+
+
+class StatsProviderOut(BaseModel):
+    provider: str
+    requests: int
+    tokens: int
+    cost_usd: float
+
+
+class StatsTotals(BaseModel):
+    requests: int
+    live: int
+    cached: int
+    degraded: int
+    cache_hit_rate: float | None  # hits / cache lookups; None before the first lookup
+    fallbacks: int
+    simulated_fallbacks: int
+    tokens: int
+    cost_usd: float
+
+
+class StatsResponse(BaseModel):
+    range: Literal["24h", "7d"]
+    bucket: Literal["hour", "day"]
+    buckets: list[StatsBucketOut]
+    providers: list[StatsProviderOut]
+    totals: StatsTotals
+    notional: bool = True
+
+
+# range -> (number of buckets, hours per bucket)
+_RANGES = {"24h": (24, 1), "7d": (7, 24)}
+
+
+@router.get("/stats", response_model=StatsResponse)
+async def demo_stats(request: Request, range: Literal["24h", "7d"] = "24h") -> StatsResponse:
+    """Aggregate numbers about the public demo's traffic, for the dashboard. Counts only.
+
+    The endpoint is public, so answers are kept in memory for `demo_stats_cache_s` seconds: many
+    open dashboards still cost one Redis read per window (Upstash's free tier counts commands)."""
+    memo = request.app.state.demo_stats_cache
+    ttl = request.app.state.settings.demo_stats_cache_s
+    if range in memo and time.monotonic() - memo[range][0] < ttl:
+        return memo[range][1]
+    count, hours = _RANGES[range]
     try:
-        return await _live(request, body.prompt, body.session_id, quota.ip_remaining)
+        stats = await request.app.state.demo_store.stats(count, hours)
     except Exception:
-        log.exception("demo live request failed")
-        return _degraded(request, body.prompt, "providers_down", quota.ip_remaining)
+        log.exception("demo stats read failed")
+        raise GatewayError(
+            503, "Stats are unavailable right now.", "api_error", "stats_unavailable"
+        ) from None
+    b = stats.buckets
+    hits, misses = sum(x.cache_hits for x in b), sum(x.cache_misses for x in b)
+    response = StatsResponse(
+        range=range,
+        bucket="hour" if hours == 1 else "day",
+        buckets=[StatsBucketOut(**vars(x)) for x in b],
+        providers=[StatsProviderOut(**vars(p)) for p in stats.providers],
+        totals=StatsTotals(
+            requests=sum(x.requests for x in b),
+            live=sum(x.live for x in b),
+            cached=sum(x.cached for x in b),
+            degraded=sum(x.degraded for x in b),
+            cache_hit_rate=hits / (hits + misses) if hits + misses else None,
+            fallbacks=sum(x.fallbacks for x in b),
+            simulated_fallbacks=sum(x.simulated_fallbacks for x in b),
+            tokens=sum(x.tokens for x in b),
+            cost_usd=sum(x.cost_usd for x in b),
+        ),
+    )
+    memo[range] = (time.monotonic(), response)
+    return response
 
 
 @router.post("/outage", response_model=OutageResponse)

@@ -106,6 +106,7 @@ def create_app(
     app.state.request_logger = request_logger
     app.state.cache = cache
     app.state.demo_store = demo_store
+    app.state.demo_stats_cache = {}  # range -> (monotonic time, response), see api/demo.py
     app.state.providers = providers if providers is not None else build_providers(settings)
     app.state.aliases = aliases if aliases is not None else parse_aliases(settings.model_aliases)
     app.state.metrics = metrics = Metrics()

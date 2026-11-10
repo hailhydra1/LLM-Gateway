@@ -110,3 +110,49 @@ export async function waitForServer({
   }
   return false;
 }
+
+export type StatsRange = "24h" | "7d";
+
+export interface StatsBucket {
+  start: string; // ISO time, UTC start of the hour (or day)
+  requests: number;
+  live: number;
+  cached: number;
+  degraded: number;
+  cache_hits: number;
+  cache_misses: number;
+  fallbacks: number;
+  simulated_fallbacks: number;
+  tokens: number;
+  cost_usd: number;
+}
+
+export interface ProviderStats {
+  provider: string;
+  requests: number;
+  tokens: number;
+  cost_usd: number;
+}
+
+export interface Stats {
+  range: StatsRange;
+  bucket: "hour" | "day";
+  buckets: StatsBucket[];
+  providers: ProviderStats[];
+  totals: {
+    requests: number;
+    live: number;
+    cached: number;
+    degraded: number;
+    cache_hit_rate: number | null;
+    fallbacks: number;
+    simulated_fallbacks: number;
+    tokens: number;
+    cost_usd: number;
+  };
+  notional: boolean;
+}
+
+export function getStats(range: StatsRange): Promise<Stats> {
+  return request<Stats>(`/demo/stats?range=${range}`, undefined, 15_000);
+}

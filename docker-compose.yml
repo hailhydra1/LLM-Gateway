@@ -4,6 +4,9 @@ services:
     ports:
       - "8000:8000"
     environment:
+      ENVIRONMENT: ${ENVIRONMENT:-dev}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
       REDIS_URL: redis://redis:6379/0
       DATABASE_URL: postgresql+asyncpg://gateway:gateway@postgres:5432/gateway
       GROQ_API_KEY: ${GROQ_API_KEY:-}

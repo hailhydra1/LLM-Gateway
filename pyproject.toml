@@ -13,7 +13,9 @@ dependencies = [
     "redis>=5",
     "numpy>=1.26",
     "prometheus-client>=0.20",
-    "sentence-transformers>=3.0",
+    "onnxruntime>=1.18",
+    "tokenizers>=0.19",
+    "huggingface-hub>=0.23",
 ]
 
 [project.optional-dependencies]

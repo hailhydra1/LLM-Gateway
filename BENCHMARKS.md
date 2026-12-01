@@ -31,6 +31,8 @@ Why precision wins over hit rate: a missed hit costs one LLM call, while a false
 
 Caveats: prompts were written by hand/template for this repo, not sampled from real traffic; a single run (the embedder is deterministic, so reruns match).
 
+**Embedder runtime change (2026-12-01).** The same model now runs on ONNX Runtime instead of PyTorch (`sentence-transformers`). Rerunning `bench/cache_bench.py` gave the same table as above, row for row, so the 0.95 decision stands. The load test below ran with the cache off, so it did not use the embedder; it has not been rerun since the deploy changes (for example the database `pool_pre_ping`).
+
 <!-- load-bench -->
 ## Load test (gateway overhead): baseline
 

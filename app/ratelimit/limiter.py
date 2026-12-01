@@ -111,4 +111,8 @@ def _seconds_to_midnight(now: datetime) -> int:
 
 
 def build_redis(url: str) -> Redis:
-    return Redis.from_url(url)
+    # Hosted Redis drops idle connections: ping one that has sat unused before reusing it, and
+    # time out instead of hanging a request if the server stops answering.
+    return Redis.from_url(
+        url, health_check_interval=30, socket_connect_timeout=5, socket_timeout=5
+    )

@@ -20,7 +20,7 @@ from pathlib import Path
 import fakeredis
 import numpy as np
 
-from app.cache.embedder import Embedder, SentenceTransformerEmbedder
+from app.cache.embedder import Embedder, OnnxEmbedder
 from app.cache.semantic import SemanticCache
 from app.providers.base import (
     ChatRequest,
@@ -169,7 +169,7 @@ async def main() -> None:
     args = ap.parse_args()
 
     rows = [json.loads(line) for line in REPLAY.read_text(encoding="utf-8").splitlines() if line]
-    inner = SentenceTransformerEmbedder()
+    inner = OnnxEmbedder()
     embedder = MemoEmbedder(inner)
     results = [await replay(rows, embedder, t) for t in [None, *THRESHOLDS]]
     section = render(rows, results, inner.model_name)

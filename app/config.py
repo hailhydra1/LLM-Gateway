@@ -9,6 +9,13 @@ class Settings(BaseSettings):
     app_name: str = "LLM Gateway"
     environment: str = "dev"
 
+    # web pages on these origins may call the API from a browser (comma-separated); blank = none
+    cors_origins: str = ""
+    # bearer token for /metrics. Blank: open when environment is "dev", otherwise switched off
+    metrics_token: str = ""
+    # folder holding the embedding model files; blank = download them on first use
+    embedding_model_dir: str = ""
+
     redis_url: str = "redis://localhost:6379/0"
     database_url: str = "postgresql+asyncpg://gateway:gateway@localhost:5432/gateway"
 

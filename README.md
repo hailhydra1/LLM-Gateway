@@ -17,7 +17,7 @@ An OpenAI-compatible gateway that sits between your apps and LLM providers (Groq
 
 - **Playground website** (`frontend/`): a React page to try the gateway, see cache hits, and simulate a provider outage.
 
-Planned: usage dashboard, deployment, CI (see [PLAN.md](PLAN.md)).
+Planned: deployment, CI (see [PLAN.md](PLAN.md)).
 
 ## Quick start (Docker)
 
@@ -93,6 +93,8 @@ Set through environment variables or `.env` (see [.env.example](.env.example)).
 | `RATE_LIMIT_RPM` | 60 | Requests per minute per key |
 | `RATE_LIMIT_TOKENS_PER_DAY` | 0 | Tokens per UTC day per key (0 = unlimited) |
 | `PROVIDER_TIMEOUT_S` | 30 | Per-attempt provider timeout |
+| `CORS_ORIGINS` | blank | Browser origins allowed to call the API, comma-separated |
+| `ENVIRONMENT`, `METRICS_TOKEN` | `dev`, blank | `/metrics` needs the token if set; with none it is open only in `dev` (the Docker image defaults to `production`) |
 | `DEMO_IP_DAILY_LIMIT`, `DEMO_GLOBAL_DAILY_CAP` | 10, 200 | Live `/demo/chat` requests per IP / in total per UTC day |
 | `DEMO_TRUSTED_PROXY_HOPS` | 0 | Proxies in front of the app, so the visitor's IP is read from `X-Forwarded-For` |
 
@@ -111,6 +113,10 @@ npm run build      # type-check + production build into frontend/dist
 ```
 
 Set `GATEWAY_URL` to proxy to a backend elsewhere. For a deployed build set `VITE_API_BASE` (see `frontend/.env.example`).
+
+## Deployment
+
+Backend on Render (`render.yaml`), Postgres on Neon, Redis on Upstash, frontend on Vercel. The steps are listed under feature 6.4 in [PLAN.md](PLAN.md); the settings are explained in [ARCHITECTURE.md](ARCHITECTURE.md#deployment).
 
 ## Local development
 

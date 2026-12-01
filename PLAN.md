@@ -15,7 +15,7 @@
 ## Status
 
 - **Current phase:** 6
-- **Last completed feature:** 6.3 (next: 6.4). 6.3's "live data from the deployed backend" check is deferred to 6.4 (nothing is deployed yet); it was verified against a local backend with synthetic stats.
+- **Last completed feature:** 6.3 (next: 6.4, code ready, not deployed). 6.3's "live data from the deployed backend" check is deferred to 6.4 (nothing is deployed yet); it was verified against a local backend with synthetic stats.
 - **Notes / decisions:** Local Python is 3.11, so `requires-python >=3.11`; Docker image uses 3.12. `docker compose up` verified (app+redis+postgres healthy, /health ok). Model names churn: verified live 2026-10-16 — fast=groq openai/gpt-oss-20b, smart=gemini-3.5-flash (llama-3.1-8b-instant and gemini-2.5-flash are gone; gemini-flash-latest was overloaded). Re-check via the providers' /models endpoints if 404s appear.
 
 ---
@@ -40,12 +40,12 @@ It also has a public playground where visitors can send prompts, see which provi
 | Providers | Groq, Google Gemini (both have free tiers) |
 | Rate limit + cache store | Redis (Upstash free tier in prod, local Redis in dev) |
 | Database | PostgreSQL (Neon free tier in prod), SQLAlchemy 2.0 + Alembic |
-| Embeddings | sentence-transformers `all-MiniLM-L6-v2`, run locally in the container |
+| Embeddings | `all-MiniLM-L6-v2` on ONNX Runtime, run locally in the container (changed from sentence-transformers/PyTorch on 2026-12-01 to fit 512 MB) |
 | Testing / quality | pytest, pytest-asyncio, respx (HTTP mocking), ruff |
 | Load testing | Locust |
 | Metrics | prometheus-client |
 | Frontend | React + Vite + TypeScript, Recharts |
-| Deploy | Docker; backend on Hugging Face Spaces or Render free tier; frontend on Vercel |
+| Deploy | Docker; backend on Render free tier (new Hugging Face Docker Spaces need PRO); frontend on Vercel |
 | CI | GitHub Actions |
 
 ## Repo layout (target)
@@ -125,8 +125,19 @@ gateway/
   - *Done when:* a visitor can see a cache hit and a failover within 1 minute of landing.
 - [x] **6.3 Frontend — Dashboard.** Charts from the usage/log data: requests over time, cache hit rate, fallbacks, spend by provider.
   - *Done when:* the dashboard renders with live data from the deployed backend.
-- [ ] **6.4 Deploy.** Backend to HF Spaces (Docker) or Render, with Upstash + Neon wired via secrets; frontend to Vercel. Add CORS, environment-based config, and a health check.
+- [ ] **6.4 Deploy.** Backend to Render, with Upstash + Neon wired via secrets; frontend to Vercel. Add CORS, environment-based config, and a health check.
   - *Done when:* the public URLs work from a phone, including after a cold start.
+  - Steps:
+    - [x] Code: CORS, `/metrics` protection, hosted database/Redis connections, `$PORT`, ONNX embedder, `render.yaml`; checked locally in a 512 MB container.
+    - [ ] Commit and push.
+    - [ ] Upstash: database in Singapore; copy its URL in the `rediss://` form.
+    - [ ] Neon: copy the direct (not pooled) connection string of project `long-sun-97802145`.
+    - [ ] Render: create the Blueprint from the repo and enter `DATABASE_URL`, `REDIS_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY` (`CORS_ORIGINS` can wait). Check `/health`, and that Neon now has the `api_keys` and `requests` tables.
+    - [ ] Vercel: import the repo with root directory `frontend` and set `VITE_API_BASE` to the Render URL.
+    - [ ] Render: set `CORS_ORIGINS` to the Vercel production URL.
+    - [ ] Live checks: playground (answer, cache hit, simulated outage), dashboard shows that traffic (closes 6.3's deferred check), the three `DEMO_TRUSTED_PROXY_HOPS` checks in ARCHITECTURE.md, one real API-key request, `/metrics` refuses requests without the token.
+    - [ ] Phone test, including after 15+ idle minutes.
+    - [ ] Put the live links in the README.
 - [ ] **6.5 CI.** GitHub Actions runs ruff + pytest on push; add a README badge.
   - *Done when:* CI is green on main.
 

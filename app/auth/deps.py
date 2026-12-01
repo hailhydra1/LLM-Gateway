@@ -34,3 +34,17 @@ async def require_admin(request: Request) -> None:
     # A blank ADMIN_TOKEN disables the admin API rather than accepting an empty credential.
     if not expected or token is None or not secrets.compare_digest(token, expected):
         raise _unauthorized("Invalid admin token.", "invalid_admin_token")
+
+
+async def require_metrics_access(request: Request) -> None:
+    settings = request.app.state.settings
+    if not settings.metrics_token:
+        if settings.environment == "dev":
+            return
+        # deployed without a token: behave as if the endpoint does not exist
+        raise GatewayError(404, "Not found.", "invalid_request_error", "not_found")
+    token = _bearer(request)
+    if token is None or not secrets.compare_digest(
+        token.encode(), settings.metrics_token.encode()
+    ):
+        raise _unauthorized("Invalid metrics token.", "invalid_metrics_token")

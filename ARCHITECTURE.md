@@ -2,7 +2,7 @@
 
 Living document: describes the code **as it exists now**. `PLAN.md` says what is *planned*; `DEVLOG.md` says what *happened when*. Updated with every feature (see the last section).
 
-_Last updated: 2026-11-11, after feature 6.3 (frontend dashboard)._
+_Last updated: 2026-12-01, deploy preparation for feature 6.4 (nothing is deployed yet)._
 
 **How to read this doc:** sections 1–2 give the big picture and need no background. Section 3 explains the concepts the code relies on. Sections 4–6 follow a request through the system. Sections 7+ are reference material (files, config, tests) to look things up in.
 
@@ -74,6 +74,7 @@ frontend/          React + Vite + TypeScript playground and dashboard (talks to 
 bench/             benchmark scripts (`build_replay_set.py`, `cache_bench.py`, `replay_set.jsonl`, `locustfile.py`, `run_load.py`); results in `BENCHMARKS.md`
 tests/             automated tests
 Dockerfile, docker-compose.yml   run app + Redis + Postgres together
+render.yaml        Render Blueprint for the deployed backend
 README.md          setup and usage for newcomers
 ```
 
@@ -150,7 +151,7 @@ Defaults: trip after 5 failures, retry after 30 s, 1 probe at a time. State is k
 
 **Notional cost.** Both providers are used on free tiers, so nothing is billed. Cost is computed from the paid-tier list price per million tokens (`accounting/pricing.py`) to show what the traffic would cost.
 
-**Embedding and cosine similarity.** An embedding model turns text into a list of numbers (a vector, 384 of them for `all-MiniLM-L6-v2`) such that texts with similar meaning get vectors pointing in similar directions. The **cosine similarity** of two vectors is 1.0 when they point the same way and near 0 when unrelated. Our vectors are normalised to length 1, so cosine similarity is just a dot product.
+**Embedding and cosine similarity.** An embedding model turns text into a list of numbers (a vector, 384 of them for `all-MiniLM-L6-v2`, which we run with **ONNX Runtime**, a library that only runs already-trained models and so needs much less memory than PyTorch) such that texts with similar meaning get vectors pointing in similar directions. The **cosine similarity** of two vectors is 1.0 when they point the same way and near 0 when unrelated. Our vectors are normalised to length 1, so cosine similarity is just a dot product.
 
 **Semantic cache.** Instead of matching prompts character by character, we embed the prompt and look for a stored prompt whose similarity is at least the **threshold** (default 0.95). "Capital of France?" can then reuse the answer to "What is the capital of France?". Too low a threshold returns answers to different questions (a *false hit*); too high misses real paraphrases (a *missed hit*); 4.2 measures this. Only `temperature == 0` non-streaming requests are cached: at temperature 0 the answer is meant to be deterministic, so reusing one is safe; at higher temperatures callers expect variety.
 
@@ -275,7 +276,7 @@ flowchart LR
 
 The table (`api_keys`): `id`, `name`, `key_hash` (unique, indexed), `prefix` (first chars, so a human can tell keys apart in a list), `created_at`, `revoked_at` (non-null = key disabled).
 
-- `/health` is public.
+- `/health` is public. `/metrics` has its own token (see "Metrics").
 - A blank `ADMIN_TOKEN` disables the admin API (rejects everything) rather than accepting an empty password.
 - The admin check uses a constant-time comparison so response timing can't leak the token.
 - Tables are created at startup (`KeyStore.init()` in the app's lifespan hook).
@@ -350,7 +351,7 @@ flowchart LR
 
 ### Metrics
 
-`GET /metrics` returns Prometheus text for this process (no auth). Each app has its own registry (`app.state.metrics`), so tests don't share counts.
+`GET /metrics` returns Prometheus text for this process. With `METRICS_TOKEN` set it needs `Authorization: Bearer <token>`; without one it is open when `ENVIRONMENT=dev` and answers 404 otherwise. Each app has its own registry (`app.state.metrics`), so tests don't share counts.
 
 | Metric | Type | Labels | Moves when |
 |---|---|---|---|
@@ -440,7 +441,7 @@ flowchart TD
 - **Hints.** After a cache miss: a "send the same question again" link. After a hit while the outage is on: an explanation that the cache answered before any provider was asked.
 - **Outage switch.** Follows the server's answer (`enabled`), clears itself after `expires_in_s`, and is switched back off locally if a chat response says `outage: false`.
 - **Cold start.** The "waking up" banner appears only if `/health` is slower than 1.5 s, so a warm server shows no flash. Chat requests themselves time out after 60 s.
-- **Dev vs deployed.** In dev, Vite proxies `/demo` and `/health` to `GATEWAY_URL` (default `http://localhost:8000`), so no CORS is needed. A deployed build calls `VITE_API_BASE` directly, which will need CORS on the backend (feature 6.4).
+- **Dev vs deployed.** In dev, Vite proxies `/demo` and `/health` to `GATEWAY_URL` (default `http://localhost:8000`), so no CORS is needed. A deployed build calls `VITE_API_BASE` directly (fixed at build time), so the backend must list the site in `CORS_ORIGINS` (see "Deployment").
 - **Files.** `src/api.ts` (fetch wrapper, types, `waitForServer`, `getStats`), `src/session.ts`, `src/format.ts`, `src/App.tsx` (playground state and flow), `src/Shell.tsx` (tabs), `src/dashboardData.ts` (stats -> chart rows), `src/components/` (`Steps`, `OutageToggle`, `ResponsePanel`, `Dashboard`), `src/styles.css` (light/dark via CSS variables).
 
 ### Frontend (dashboard)
@@ -455,6 +456,30 @@ flowchart TD
 
 ---
 
+### Deployment
+
+Planned layout (feature 6.4). The code and config are ready; **nothing is deployed yet**.
+
+```mermaid
+flowchart LR
+    B["Browser"] -->|"static files"| V["Vercel<br/>frontend/"]
+    B -->|"/demo/*, /health<br/>(CORS)"| R["Render free web service<br/>Docker, Singapore"]
+    R -->|"TLS"| N[("Neon Postgres<br/>keys + request log")]
+    R -->|"rediss://"| U[("Upstash Redis<br/>limits, cache, demo")]
+    R --> P["Groq / Gemini"]
+```
+
+**CORS.** Browsers block a page from one origin (scheme + host) from reading answers from another unless the server says that origin is allowed. `CORS_ORIGINS` lists the allowed ones; blank adds no CORS headers at all. The middleware is added last so it wraps everything, including error responses. It is a browser rule, not access control: `curl` ignores it.
+
+- **Image.** `Dockerfile` installs the app, downloads the pinned model files into `/opt/model` at build time (no download on a cold start), runs as a non-root user, listens on `$PORT` (default 8000) and sets `ENVIRONMENT=production`. `docker-compose.yml` sets it back to `dev`.
+- **`render.yaml`.** Free plan, health check `/health` (touches neither database nor Redis), secrets marked `sync: false` so they are typed into Render's dashboard. `ADMIN_TOKEN` and `METRICS_TOKEN` are generated by Render.
+- **`DATABASE_URL`.** Paste Neon's string as given; `normalise_database_url` adapts it. Use the direct connection (host without `-pooler`).
+- **`REDIS_URL`.** Must start with `rediss://` (two s: TLS) for Upstash.
+- **Sleeping services.** Render free sleeps after 15 idle minutes (about a minute to wake), and Neon suspends too. `pool_pre_ping` replaces dead database connections; the Redis client pings connections idle for over 30 s and gives up after 5 s.
+- **Visitor IP.** `DEMO_TRUSTED_PROXY_HOPS=1` is a starting guess that must be checked on the live service: (1) two demo chats from one machine lower `ip_remaining` by one each; (2) adding a made-up `X-Forwarded-For` header does not reset it; (3) a phone on mobile data starts from the full allowance. If 1 or 3 fails, raise the number; if 2 fails, lower it.
+
+---
+
 ## 7. Error reference
 
 All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}}`, so official OpenAI clients parse them correctly.
@@ -466,6 +491,8 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 | Missing / malformed `Authorization` header | 401 | `missing_api_key` |
 | Unknown or revoked API key | 401 | `invalid_api_key` |
 | Bad admin token (or admin API disabled) | 401 | `invalid_admin_token` |
+| `/metrics` with a missing or wrong `METRICS_TOKEN` | 401 | `invalid_metrics_token` |
+| `/metrics` outside dev with no `METRICS_TOKEN` set | 404 | `not_found` |
 | Bad body / missing field | 400 | `invalid_request` |
 | Unknown model alias | 404 | `model_not_found` |
 | No provider in the chain is configured | 503 | `provider_unavailable` |
@@ -486,7 +513,7 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 - `build_request_log_store(settings)`: default `SqlRequestLogStore` (its own engine on `database_url`). Replaced in tests.
 - `build_rate_limiter(settings)`: default `RedisRateLimiter` on `redis_url` (connects lazily). Tests replace it in `tests/conftest.py`.
 - `build_demo_store(settings)`: `DemoStore` on `redis_url`. Replaced in tests.
-- `create_app(settings, providers, aliases, key_store, rate_limiter, request_log_store, cache, demo_store)`: builds the FastAPI app, stores shared objects on `app.state`, installs error handlers, mounts routers `health`, `metrics`, `chat`, `usage`, `admin`, `demo`. A lifespan hook calls `key_store.init()`. Parameters exist so tests can inject fakes. (httpx's `ASGITransport` doesn't run the lifespan hook, so tests with a SQL store call `init()` themselves.)
+- `create_app(settings, providers, aliases, key_store, rate_limiter, request_log_store, cache, demo_store)`: builds the FastAPI app, stores shared objects on `app.state`, installs error handlers, adds `CORSMiddleware` when `CORS_ORIGINS` is set, mounts routers `health`, `metrics`, `chat`, `usage`, `admin`, `demo`. A lifespan hook calls `key_store.init()`. Parameters exist so tests can inject fakes. (httpx's `ASGITransport` doesn't run the lifespan hook, so tests with a SQL store call `init()` themselves.)
 - `app`: the module-level instance uvicorn runs.
 
 ### `app/config.py`
@@ -518,14 +545,15 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 ### `app/auth/`
 - `keys.py`: `generate_key()` (`gw-` + 256 random bits, URL-safe), `hash_key()` (SHA-256 hex).
 - `store.py`: `KeyStore` (interface: `init`, `add`, `lookup`), `SqlKeyStore` (SQLAlchemy async), `CachingKeyStore` (wraps another store: found keys cached in memory for `KEY_CACHE_TTL_S`, concurrent misses share one DB call, unknown keys never cached, max 10 000 entries), `InMemoryKeyStore` (tests), `KeyRecord` (id, name, prefix, created_at).
-- `deps.py`: FastAPI dependencies `require_api_key` and `require_admin`, plus bearer-header parsing.
+- `deps.py`: FastAPI dependencies `require_api_key`, `require_admin` and `require_metrics_access`, plus bearer-header parsing.
 
 ### `app/db/`
 - `models.py`: `Base`, `ApiKey` table, `RequestLog` table (`requests`).
-- `session.py`: `make_session_factory(url)`, `create_tables(engine)`.
+- `session.py`: `make_session_factory(url)` (with `pool_pre_ping`), `normalise_database_url(url)` (turns `postgres://` / `postgresql://` into the asyncpg driver, `sslmode` into `ssl`, drops `channel_binding`), `create_tables(engine)`.
 
 ### `app/cache/`
-- `embedder.py`: `Embedder` interface (`embed(text)` → unit-length float32 numpy vector); `SentenceTransformerEmbedder` loads `all-MiniLM-L6-v2` on first use (not at import) and encodes in `asyncio.to_thread` so the event loop stays free.
+- `embedder.py`: `Embedder` interface (`embed(text)` → unit-length float32 numpy vector); `OnnxEmbedder` runs `all-MiniLM-L6-v2` with ONNX Runtime (tokenise, cut at 256 tokens, run, `mean_pool`, normalise), loads it once on first use (not at import, guarded by a lock) with one thread and no memory arena, and encodes in `asyncio.to_thread` so the event loop stays free.
+- `model_files.py`: the model name, pinned revision and file names; `fetch(local_dir)` downloads them. `python -m app.cache.model_files <dir>` is used by the Dockerfile.
 - `semantic.py`: `cacheable(req)` (temperature exactly 0, not streaming), `normalise(req)`, `SemanticCache` (`lookup(alias, req)` → `CacheLookup(hit, vector)`; `store(...)`), `CacheHit` (response, provider, model, similarity).
 
 ### `app/requestlog/`
@@ -537,7 +565,7 @@ All errors use OpenAI's envelope `{"error": {"message", "type", "param", "code"}
 - `pricing.py`: `PRICES` table keyed by `(provider, model)`, `cost_usd(...)`. Prices come from third-party trackers and need checking against the providers' pages.
 
 ### `app/ratelimit/`
-- `limiter.py`: `RateLimiter` interface (`check`, `record_tokens`); `RedisRateLimiter` runs the Lua script `_CHECK_LUA` (token check, trim window, count, admit or report wait) and returns a `RateLimitResult`; `build_redis(url)`.
+- `limiter.py`: `RateLimiter` interface (`check`, `record_tokens`); `RedisRateLimiter` runs the Lua script `_CHECK_LUA` (token check, trim window, count, admit or report wait) and returns a `RateLimitResult`; `build_redis(url)` (health check on idle connections, 5 s connect and read timeouts; used by all three Redis clients).
 - `deps.py`: `enforce_rate_limit` (FastAPI dependency after `require_api_key`; raises the 429, sets headers, fails open on Redis errors), `record_token_usage`, `rate_limit_headers`.
 
 ### `app/providers/`
@@ -582,7 +610,11 @@ Set via environment variables or a `.env` file (see `.env.example`).
 | `DEMO_OUTAGE_TTL_S` | 300 | a simulated outage switches itself off after this long |
 | `DEMO_TRUSTED_PROXY_HOPS` | 0 | proxies in front of the app; N > 0 reads the visitor IP from the Nth-from-right `X-Forwarded-For` entry |
 | `DEMO_STATS_CACHE_S` | 15 | seconds `GET /demo/stats` reuses its answer (0 = never) |
-| `ENVIRONMENT` | `dev` | not used yet |
+| `ENVIRONMENT` | `dev` (the Docker image sets `production`) | whether `/metrics` is open without a token |
+| `METRICS_TOKEN` | blank | bearer token for `/metrics` |
+| `CORS_ORIGINS` | blank = no CORS headers | comma-separated browser origins allowed to call the API |
+| `EMBEDDING_MODEL_DIR` | blank (the Docker image sets `/opt/model`) | folder with the model files; blank = download on first use |
+| `PORT` | 8000 | port the Docker image listens on (read by its start command, not by `Settings`) |
 
 Model names change often. Defaults were verified 2026-10-16 (`fast` = Groq `openai/gpt-oss-20b`, `smart` = `gemini-3.5-flash`); if you see 404s, check the providers' `/models` endpoints.
 
@@ -590,7 +622,7 @@ Model names change often. Defaults were verified 2026-10-16 (`fast` = Groq `open
 
 ## 10. Tests
 
-Run inside the project's `.venv`: `pytest` and `ruff check .` (186 tests at last update); frontend: `cd frontend && npm test` (29 vitest tests) and `npm run build` (type-check + bundle). Provider HTTP calls are faked with `respx`; end-to-end tests use the official `openai` Python client against the in-process app.
+Run inside the project's `.venv`: `pytest` and `ruff check .` (201 tests at last update); frontend: `cd frontend && npm test` (29 vitest tests) and `npm run build` (type-check + bundle). Provider HTTP calls are faked with `respx`; end-to-end tests use the official `openai` Python client against the in-process app.
 
 | File | Covers |
 |---|---|
@@ -611,6 +643,7 @@ Run inside the project's `.venv`: `pytest` and `ruff check .` (186 tests at last
 | `test_cache.py` also covers the startup warm-up: the embedder is called once in the background when the app starts, and a failing warm-up doesn't stop startup |
 | `test_demo.py` | live answer details, cache hit/paraphrase without provider calls, per-IP limit -> saved example, no-example prompt -> notice + examples, global cap across IPs, global refusal keeps the visitor's allowance, parallel acquires never exceed limits (Lua), counter TTL, `X-Forwarded-For` ignored / right-most trusted, Redis down -> examples without provider calls, all providers down -> friendly 200, malformed bodies -> 400, outage affects only its session and never touches the real provider or breaker, outage TTL / switch-off / no fallback target / cache hit still served / broken store, examples endpoint, demo metric |
 | `test_demo.py` also covers the dashboard stats | empty stats have full bucket sets, live/cache/degraded counts, cache hit rate, per-provider requests and spend, real vs simulated failovers, a failing stats write never reaches the visitor, a failing read is a 503 envelope, the memo window, unknown range -> 400, hour/day bucketing and the 24 h boundary (injected clock), keys expire and hold only counters |
+| `test_deploy.py` | CORS allowed / refused / off / present on errors, `/metrics` access in dev and production, hosted database URL rewriting, `pool_pre_ping`, Redis TLS and timeouts, `mean_pool`. The ONNX model itself is not run by the tests |
 | `conftest.py` | every app built without explicit stores gets an in-memory key store accepting `test-key`, an in-memory request log, a `fakeredis`-backed limiter (runs the real Lua script), and a `fakeredis`-backed demo store |
 
 ---
@@ -623,14 +656,15 @@ Run inside the project's `.venv`: `pytest` and `ruff check .` (186 tests at last
 - The request log has no retention/cleanup and is only exercised against sqlite in tests, not a real Postgres.
 - No SSE keep-alive comments while waiting on a slow first token.
 - Circuit-breaker state is per process; several server instances would each have their own.
-- `/metrics` is unauthenticated (restrict it before a public deploy); metrics are per process and reset on restart. Rate limits are global defaults, not configurable per key. The Lua script has only been run against `fakeredis`, not a real Redis server.
+- Metrics are per process and reset on restart. Rate limits are global defaults, not configurable per key. The Lua script has only been run against `fakeredis`, not a real Redis server.
 - Tables come from `create_all` at startup; no Alembic migrations. No endpoints to list or revoke keys (`revoked_at` is honoured but only settable directly in the DB).
 - API keys are cached in memory for `KEY_CACHE_TTL_S`: a revoked key keeps working for up to that long (per process; there is no revoke endpoint yet). Unknown keys are not cached, so a flood of bad keys reaches the database.
-- Semantic cache: tests use a fake embedder, but `bench/cache_bench.py` runs the real MiniLM model; lookup scans every entry of the alias (O(n), fine for hundreds, not millions); entries are shared across API keys (one key can receive an answer first generated for another); a multi-turn conversation is embedded as one string (MiniLM truncates long input); 0.95 was picked from the 4.2 benchmark on a hand-made prompt set, not real traffic (it saves only ~17% of calls there; many paraphrases score 0.80-0.93); the model is now loaded by a background task at startup, but a request arriving in the first seconds still waits for it (it took ~14 s on the dev laptop); the Docker image now pulls in PyTorch via `sentence-transformers` (large).
+- Semantic cache: tests use a fake embedder, but `bench/cache_bench.py` runs the real MiniLM model; lookup scans every entry of the alias (O(n), fine for hundreds, not millions); entries are shared across API keys (one key can receive an answer first generated for another); a multi-turn conversation is embedded as one string (MiniLM truncates long input); 0.95 was picked from the 4.2 benchmark on a hand-made prompt set, not real traffic (it saves only ~17% of calls there; many paraphrases score 0.80-0.93); the model is now loaded by a background task at startup, but a request arriving in the first seconds still waits for it (it took ~14 s on the dev laptop); the ONNX embedder matched the old PyTorch one on all replay prompts (a one-off check on 2026-12-01; PyTorch is no longer a dependency, so tests don't repeat it).
 - Load test: 5.3 found the per-request key lookup in Postgres (85 ms mean at 200 RPS) was the main delay; caching it raised sustainable load from ~400 to ~600 RPS. Added latency at low RPS is still ~20 ms, with the two Redis calls per request (rate-limit check, token recording) as the next suspects. Load numbers come from one laptop with all components sharing the CPU.
 - Gemini's `completion_tokens` excludes its hidden thinking tokens although `total_tokens` includes them (e.g. 7 completion vs 245 thought tokens), so notional cost for Gemini is under-counted. `max_tokens` also applies to thinking + answer together: a small cap truncates Gemini answers (why `DEMO_MAX_TOKENS` is 1024).
-- Frontend: tested with jsdom (which draws no charts, so tests check numbers and tables, not pixels). The dashboard was looked at once in headless Edge (light and dark, 500 px wide) against a throwaway server with *synthetic* stats; the playground has had no real-browser check, and neither page a real phone. Needs CORS and a `VITE_API_BASE` once deployed (6.4). The dashboard's "works with live deployed data" check is part of 6.4.
+- Frontend: tested with jsdom (which draws no charts, so tests check numbers and tables, not pixels). The dashboard was looked at once in headless Edge (light and dark, 500 px wide) against a throwaway server with *synthetic* stats; the playground has had no real-browser check, and neither page a real phone. The dashboard's "works with live deployed data" check is part of 6.4.
 - No same-provider retry; `Retry-After` on 429 is ignored.
+- Deployment: not done yet. The image was run locally on 2026-12-01 limited to 512 MB and 0.1 CPU against plain local Postgres and Redis (mock provider): it stayed within memory, but the first request waited about 12 s for the model to load. TLS to Neon and Upstash, `render.yaml` and the proxy-hop setting have not been tried for real.
 - Demo: the quota Lua script was run against a real Redis once (manual run, 2026-10-27) but the automated tests use `fakeredis`. `/demo/*` is unauthenticated and the outage toggle isn't rate limited (each toggle is one small key that expires after the TTL). Demo calls are not in the request log; the dashboard reads separate Redis counters instead (see "Dashboard counters"). Those counters cover demo traffic only (not API-key traffic), `GET /demo/stats` is unauthenticated, and hourly chart labels read `:30` in half-hour time zones. Saved answers match only the exact example prompts (not paraphrases). A try is spent even when the providers then fail. Counters are per UTC day. If `DEMO_TRUSTED_PROXY_HOPS` is wrong behind a proxy, every visitor shares one IP (or can spoof theirs).
 
 ---

@@ -3,11 +3,12 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import admin, chat, demo, health, usage
 from app.api import metrics as metrics_api
 from app.auth.store import CachingKeyStore, KeyStore, SqlKeyStore
-from app.cache.embedder import SentenceTransformerEmbedder
+from app.cache.embedder import OnnxEmbedder
 from app.cache.semantic import SemanticCache
 from app.config import Settings, get_settings
 from app.db.session import make_session_factory
@@ -55,7 +56,7 @@ def build_semantic_cache(settings: Settings) -> SemanticCache | None:
         return None
     return SemanticCache(
         build_redis(settings.redis_url),
-        SentenceTransformerEmbedder(),
+        OnnxEmbedder(settings.embedding_model_dir),
         settings.cache_similarity_threshold,
         settings.cache_ttl_s,
     )
@@ -125,6 +126,15 @@ def create_app(
     metrics.register_breaker(app.state.router.breaker, app.state.providers)
     install_error_handlers(app)
     app.add_middleware(RequestLogMiddleware, logger=request_logger, metrics=metrics)
+    origins = [o.strip().rstrip("/") for o in settings.cors_origins.split(",") if o.strip()]
+    if origins:
+        # added last, so it wraps everything and error responses carry the CORS headers too
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_methods=["GET", "POST"],
+            allow_headers=["authorization", "content-type"],
+        )
     app.include_router(health.router)
     app.include_router(metrics_api.router)
     app.include_router(chat.router)

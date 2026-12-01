@@ -89,7 +89,7 @@ def client_ip(request: Request, trusted_hops: int) -> str:
 
 
 def _degraded(
-    request: Request, prompt: str, reason: str, remaining: int | None
+    request: Request, prompt: str, reason: str, remaining: int | None, outage: bool
 ) -> DemoChatResponse:
     """The friendly answer for when a live one isn't possible: a saved example if the prompt
     is one of them, otherwise a notice pointing at the examples."""
@@ -107,6 +107,7 @@ def _degraded(
         notice=notice,
         reason=reason,
         examples=[] if example else [e.prompt for e in EXAMPLES],
+        outage=outage,
         ip_limit=settings.demo_ip_daily_limit,
         ip_remaining=remaining,
     )
@@ -137,9 +138,7 @@ async def _outage_active(request: Request, session_id: str | None) -> bool:
         return False
 
 
-async def _live(
-    request: Request, prompt: str, session_id: str | None, remaining: int
-) -> DemoChatResponse:
+async def _live(request: Request, prompt: str, outage: bool, remaining: int) -> DemoChatResponse:
     app = request.app
     settings = app.state.settings
     alias = settings.demo_alias
@@ -155,7 +154,6 @@ async def _live(
         temperature=0,  # deterministic, so repeated or paraphrased prompts can hit the cache
         max_tokens=settings.demo_max_tokens,
     )
-    outage = await _outage_active(request, session_id)
     started = time.perf_counter()
 
     cache, lookup = app.state.cache, None
@@ -241,21 +239,25 @@ async def examples() -> dict[str, list[str]]:
 async def demo_chat(body: DemoChatRequest, request: Request) -> DemoChatResponse:
     settings = request.app.state.settings
     ip = client_ip(request, settings.demo_trusted_proxy_hops)
+    # Looked up once, up front: every answer, degraded ones included, must report it, because the
+    # page switches its outage toggle off when a response says the outage isn't on.
+    outage = await _outage_active(request, body.session_id)
     try:
         quota = await request.app.state.demo_store.acquire(ip)
     except Exception:
         # Without a working counter the global cap can't be enforced, so don't call providers.
         # (Redis is down, so there is nothing to record to either.)
         log.exception("demo quota check failed; serving examples only")
-        return _degraded(request, body.prompt, "unavailable", None)
+        return _degraded(request, body.prompt, "unavailable", None, outage)
     if not quota.allowed:
-        response = _degraded(request, body.prompt, quota.reason or "global", quota.ip_remaining)
+        reason = quota.reason or "global"
+        response = _degraded(request, body.prompt, reason, quota.ip_remaining, outage)
     else:
         try:
-            response = await _live(request, body.prompt, body.session_id, quota.ip_remaining)
+            response = await _live(request, body.prompt, outage, quota.ip_remaining)
         except Exception:
             log.exception("demo live request failed")
-            response = _degraded(request, body.prompt, "providers_down", quota.ip_remaining)
+            response = _degraded(request, body.prompt, "providers_down", quota.ip_remaining, outage)
     await _record(request, response)
     return response
 

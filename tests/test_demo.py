@@ -272,6 +272,17 @@ async def test_outage_with_nowhere_to_fail_over_to_is_friendly():
     await outage(http, True)
     d = await chat(http, session=SESSION)
     assert d["source"] == "example" and d["reason"] == "providers_down"
+    assert d["outage"] is True  # the page switches its toggle off when this is False
+
+
+async def test_degraded_answers_report_whether_the_outage_is_on():
+    _, http, _, _ = make(demo_ip_daily_limit=0)
+    await outage(http, True)
+    d = await chat(http, session=SESSION)
+    assert d["reason"] == "ip" and d["outage"] is True
+    assert (await chat(http, session="someone-elses-id"))["outage"] is False
+    await outage(http, False)
+    assert (await chat(http, session=SESSION))["outage"] is False
 
 
 async def test_outage_does_not_hide_a_cache_hit():
